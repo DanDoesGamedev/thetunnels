@@ -58,13 +58,28 @@ export function footstep(floor = 'stone') {
   n.connect(f); f.connect(g); g.connect(busSfx); env(g, t, 0.005, floor === 'twig' ? 0.8 : floor === 'gravel' ? 0.45 : 0.35, floor === 'twig' ? 0.2 : 0.11);
   n.start(t, Math.random()); n.stop(t + 0.2);
 }
-let breathState = 0;
-export function breathe(intensity = 0) { // intensity 0..1 (movement now, fear later)
-  if (!ac) return; const t = ac.currentTime, n = noise(), f = ac.createBiquadFilter(), g = ac.createGain();
-  f.type = 'bandpass'; f.frequency.value = breathState ? 700 : 1100; f.Q.value = 0.8;
-  const dur = 0.55 - intensity * 0.25, peak = 0.05 + intensity * 0.25;
-  n.connect(f); f.connect(g); g.connect(busSfx); env(g, t, dur * 0.4, peak, dur * 0.7);
-  n.start(t, Math.random()); n.stop(t + dur * 1.3); breathState ^= 1;
+// One breath = inhale (air rushing in, rising) then exhale (longer, falling). panic 0..1 sets depth, speed, loudness and rasp.
+export function breath({ inhale, exhale, vol, panic, gasp }) {
+  if (!ac) return; const t = ac.currentTime;
+  const airy = (t0, dur, f0, f1, peak, atk, q) => {
+    const n = noise(), bp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain(), p = panner(rnd(-.05, .05));
+    bp.type = 'bandpass'; bp.Q.value = q; bp.frequency.setValueAtTime(f0, t0); bp.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    lp.type = 'lowpass'; lp.frequency.value = 2600 + panic * 1800;
+    n.connect(bp); bp.connect(lp); lp.connect(g); g.connect(p); p.connect(busSfx);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + dur * atk); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    n.start(t0, Math.random() * 1.5); n.stop(t0 + dur + .05);
+  };
+  const inV = vol * (gasp ? 1.25 : .8);
+  airy(t, inhale, gasp ? 600 : 450, gasp ? 1900 : 1350, inV, gasp ? .25 : .7, .8 + panic);        // inhale: rising, peaks late
+  airy(t + inhale + .05, exhale, 1050, 380, vol, .18, .7 + panic * .6);                              // exhale: falling, soft attack
+  if (panic > .5) { // throaty rasp / tremble on the exhale when panicking
+    const o = ac.createOscillator(), lf = ac.createOscillator(), lg = ac.createGain(), lp = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(rnd(105, 135), t + inhale); o.frequency.linearRampToValueAtTime(70, t + inhale + exhale);
+    lf.frequency.value = 7 + panic * 8; lg.gain.value = .5; lf.connect(lg); lg.connect(g.gain);
+    lp.type = 'lowpass'; lp.frequency.value = 520; o.connect(lp); lp.connect(g); g.connect(busSfx);
+    g.gain.setValueAtTime(0, t + inhale); g.gain.linearRampToValueAtTime(vol * .22 * (panic - .4), t + inhale + exhale * .2); g.gain.linearRampToValueAtTime(0, t + inhale + exhale);
+    o.start(t + inhale); lf.start(t + inhale); o.stop(t + inhale + exhale + .05); lf.stop(t + inhale + exhale + .05);
+  }
 }
 
 // ---- monster voices (data-driven by sound.voice) ----
