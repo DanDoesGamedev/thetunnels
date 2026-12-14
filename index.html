@@ -3,18 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>New Game</title>
-  <!-- Open Graph: replace REPO with this repo's name; add a 1200x630 og.jpg -->
+  <title>The Tunnels</title>
+  <!-- Open Graph: replace thetunnels with this repo's name; add a 1200x630 og.jpg -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Dan Does Gamedev">
-  <meta property="og:title" content="New Game">
-  <meta property="og:description" content="One sentence that sells the game.">
-  <meta property="og:url" content="https://dandoesgamedev.github.io/REPO/">
-  <meta property="og:image" content="https://dandoesgamedev.github.io/REPO/og.jpg">
+  <meta property="og:title" content="The Tunnels">
+  <meta property="og:description" content="A torch with a dying battery. Every creature has a rule. Learn it.">
+  <meta property="og:url" content="https://dandoesgamedev.github.io/thetunnels/">
+  <meta property="og:image" content="https://dandoesgamedev.github.io/thetunnels/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <style>
     html, body { margin: 0; height: 100%; background: #070b18; color: #e6ecff; font-family: system-ui, sans-serif; }
-    canvas { display: block; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #05070ccc; text-align: center; padding: 16px; }
+    #overlay[hidden] { display: none; }
+    h1 { margin: 0; letter-spacing: .15em; color: #f5c542; font-size: clamp(28px, 8vw, 56px); }
+    button { font: inherit; font-size: 20px; padding: 14px 32px; min-height: 48px; border: 2px solid #f5c542; background: #1a1608; color: #f5c542; border-radius: 8px; cursor: pointer; }
+    #ovSub { max-width: 32em; opacity: .85; margin: 0; }
+    #help { max-width: 32em; font-size: 14px; opacity: .7; line-height: 1.5; }
+    #btnTorch { position: fixed; right: 16px; bottom: 24px; width: 72px; height: 72px; padding: 0; border-radius: 50%; font-size: 14px; display: none; touch-action: none; }
+    @media (pointer: coarse) { #btnTorch { display: block; } }
     .quit { position: fixed; top: 12px; left: 12px; padding: 6px 12px; border: 1px solid #22d3ee;
             color: #22d3ee; text-decoration: none; border-radius: 6px; background: #070b18cc; }
   </style>
@@ -23,6 +31,13 @@
   <!-- Every DDGD game keeps a Quit button back to the hub -->
   <a class="quit" href="/">Quit</a>
   <canvas id="game"></canvas>
+  <button id="btnTorch" aria-label="Toggle torch">Torch</button>
+  <div id="overlay">
+    <h1 id="ovTitle">THE TUNNELS</h1>
+    <p id="ovSub"></p>
+    <button id="btnPlay">Play</button>
+    <p id="help">Move: WASD / arrows, or drag on touch. Aim: mouse (or move direction). Torch: Space / F, or the Torch button. Pause: P. Find diary pages to learn what hunts you.</p>
+  </div>
   <script type="module" src="game.js"></script>
   <script src="/ddgd-version.js" defer></script>
 </body>
