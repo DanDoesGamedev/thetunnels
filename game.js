@@ -20,8 +20,8 @@ addEventListener('resize', resize); resize();
 const keys = new Set();
 let torchPressed = false, mouse = null, mouseAt = -99, stick = null, state = 'title';
 addEventListener('keydown', e => {
-  if (e.code === 'Space' || e.code === 'KeyF') { if (!e.repeat) torchPressed = true; e.preventDefault(); }
-  if (e.code === 'KeyP' || e.code === 'Escape') { if (state === 'play') setState('pause'); else if (state === 'pause') setState('play'); }
+  if (BIND.torch.includes(e.code)) { if (!e.repeat) torchPressed = true; e.preventDefault(); }
+  if (BIND.pause.includes(e.code)) { if (state === 'play') setState('pause'); else if (state === 'pause') setState('play'); }
   keys.add(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -38,11 +38,16 @@ canvas.addEventListener('pointermove', e => {
 });
 const endStick = e => { if (stick && e.pointerId === stick.id) stick = null; };
 canvas.addEventListener('pointerup', endStick); canvas.addEventListener('pointercancel', endStick);
+$('btnSprint').addEventListener('pointerdown', e => { e.preventDefault(); sprintHeld = true; });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('btnSprint').addEventListener(ev, () => { sprintHeld = false; });
 $('btnTorch').addEventListener('pointerdown', e => { e.preventDefault(); torchPressed = true; });
 
+// ---- bindings (remappable in #17) ----
+const BIND = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], torch: ['Space', 'KeyF'], sprint: ['ShiftLeft', 'ShiftRight'], pause: ['KeyP', 'Escape'] };
+const down = a => BIND[a].some(k => keys.has(k));
 // ---- state ----
 const Q = new URLSearchParams(location.search); // dev flags: ?nofog ?level=N
-let events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
+let stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
 const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#'; };
 
 function load(n) {
@@ -60,7 +65,7 @@ function load(n) {
     else if (defById[c]) creatures.push({ def: defById[c], x: cx, y: cy, lit: false, home: [cx, cy] });
     if (!'#.E'.includes(c) && !floors[c]) map[y][x] = '.';
   }));
-  events = []; fear = 0; noiseLevel = 0; torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
+  events = []; stamina = T.staminaMax; tired = false; fear = 0; noiseLevel = 0; torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
   buildTexture(); face = 0; say(levels[n].name, 3); A.startMusic(levels[n].music, T);
 }
 const hash = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -158,23 +163,28 @@ function inBeam(x, y) {
 
 function update(dt) {
   now += dt;
-  let ix = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-  let iy = (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
+  let ix = (down('right') ? 1 : 0) - (down('left') ? 1 : 0);
+  let iy = (down('down') ? 1 : 0) - (down('up') ? 1 : 0);
   if (stick) { ix += stick.x; iy += stick.y; }
   const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
   const fch = map[Math.floor(p.y)][Math.floor(p.x)], fl = floors[fch];
-  const sp = T.playerSpeed * (fl?.speed ?? 1) * dt;
+  const wantSprint = (down('sprint') || sprintHeld) && (ix || iy);
+  if (tired && stamina >= T.staminaResumeAt) tired = false;
+  const sprinting = wantSprint && !tired && stamina > 0;
+  if (sprinting) { stamina = Math.max(0, stamina - T.staminaDrainPerSec * dt); if (stamina <= 0) tired = true; }
+  else stamina = Math.min(T.staminaMax, stamina + T.staminaRegenPerSec * (m > .1 ? .6 : 1.6) * dt);
+  const sp = T.playerSpeed * (fl?.speed ?? 1) * (sprinting ? T.sprintMult : 1) * dt;
   move(p, ix * sp, iy * sp, T.playerRadius);
   noise = Math.hypot(ix, iy);
   stepAcc += noise * sp;
   if (stepAcc > T.stepDistance) {
-    stepAcc = 0; let loud = T.stepNoise * (fl?.noise ?? 1);
+    stepAcc = 0; let loud = T.stepNoise * (fl?.noise ?? 1) * (sprinting ? T.sprintNoiseMult : 1);
     if (fl?.snap) { loud = fl.snap * T.stepNoise; map[Math.floor(p.y)][Math.floor(p.x)] = '.'; buildTexture(); say('*SNAP*', 1); A.footstep('twig'); }
     else A.footstep(fl?.sound || 'stone');
     if (loud > 0) emitNoise(p.x, p.y, loud);
   }
   noiseLevel = Math.max(0, noiseLevel - T.noiseDecayPerSec * dt);
-  breathT -= dt; const bi = Math.min(1, Math.max(noise * .6, fear * T.fearBreathBoost));
+  breathT -= dt; const bi = Math.min(1, Math.max(noise * .6, fear * T.fearBreathBoost, sprinting ? 1 : 0, tired ? .8 : 0));
   if (breathT <= 0) { A.breathe(bi); breathT = (bi > .1 ? T.breathMoveSecs : T.breathBaseSecs) / 2 * (1 - fear * .5); }
   A.tickMusic(dt);
   if (now - mouseAt < T.mouseAimTimeoutSecs && mouse) face = Math.atan2(mouse[1] - H / 2, mouse[0] - W / 2);
@@ -324,6 +334,7 @@ function render() {
   ctx.fillText(torchOn ? 'TORCH ON' : 'TORCH OFF', W - pad, pad + bh + 14 * devicePixelRatio);
   const meter = (label, v, y, col) => { ctx.fillStyle = '#000a'; ctx.fillRect(W - bw - pad, y, bw, bh); ctx.fillStyle = col; ctx.fillRect(W - bw - pad, y, bw * v, bh);
     ctx.fillStyle = '#e6e6e6'; ctx.textAlign = 'right'; ctx.font = `${11 * devicePixelRatio}px system-ui`; ctx.fillText(label, W - pad, y + bh + 12 * devicePixelRatio); };
+  meter('STAMINA', stamina / T.staminaMax, pad + 130 * devicePixelRatio, tired ? '#c0623a' : '#6fd36f');
   meter('NOISE', noiseLevel, pad + 50 * devicePixelRatio, '#7ab8ff');
   meter('FEAR', fear, pad + 90 * devicePixelRatio, fear > T.fearThreshold ? '#ff5a5a' : '#c27aff');
   if (bannerT > 0) {
