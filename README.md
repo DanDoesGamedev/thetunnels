@@ -1,3 +1,20 @@
+# The Tunnels
+
+A torch with a dying battery. Every creature is a puzzle with one or two rules. Diary pages teach them.
+
+**Play:** https://dandoesgamedev.github.io/thetunnels/
+
+| Creature | Rule |
+|---|---|
+| Weeper | Freezes when the torch is on it |
+| Hound | Blind; only moves while you move |
+| Moth | Drawn to the torch light; drains battery |
+| Shade | Hunts in the dark; backs away from light |
+
+Controls: WASD/arrows (or drag on touch) to move, mouse to aim, Space/F or Torch button to toggle the light, P to pause.
+
+Content lives in `data/*.json` (levels, creatures, diary, tunables).
+
 # DDGD.io template
 
 Template for browser games on [dandoesgamedev.github.io](https://dandoesgamedev.github.io/).

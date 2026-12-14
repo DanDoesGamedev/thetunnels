@@ -1,8 +1,15 @@
 {
-  "title": "New Game",
-  "tag": "Genre · browser",
-  "detail": "One sentence that sells the game on the hub card.",
-  "status": "wip",
-  "version": "0.1",
-  "order": 100
+  "title": "The Tunnels",
+  "tag": "Horror puzzle · browser",
+  "detail": "A torch with a dying battery. Every creature has a rule. Learn it from the diary and slip past.",
+  "status": "live",
+  "version": "1.0",
+  "order": 100,
+  "shots": {
+    "steps": [ { "click": "#btnPlay" }, { "wait": 1500 } ],
+    "count": 3,
+    "every": 2000,
+    "between": [ { "down": "KeyD" }, { "wait": 900 }, { "up": "KeyD" } ],
+    "clip": "canvas"
+  }
 }

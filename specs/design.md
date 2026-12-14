@@ -1,12 +1,12 @@
-# GAME NAME — Design
+# The Tunnels — Design
 
-> **One line:** what the player does, and why it's fun.
+> **One line:** sneak through dark tunnels with a dying torch; every creature has one rule you learn from diary pages.
 
 | Status | Size | Players | Stack | Based on |
 |---|---|---|---|---|
-| wip | evening / weekend | solo / hotseat / online | Vanilla JS + canvas | Game A, Game B |
+| live 1.0 | weekend | solo | Vanilla JS + canvas | Darkwood |
 
-**Kill if:** the test that tells you to stop, in one sentence.
+**Kill if:** every creature is beaten by "keep the torch on it".
 
 ---
 

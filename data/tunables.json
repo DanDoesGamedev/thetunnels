@@ -1,4 +1,21 @@
 {
-  "background": "#070b18",
-  "accent": "#22d3ee"
+  "background": "#05070c",
+  "accent": "#f5c542",
+  "tileSize": 48,
+  "viewTiles": 11,
+  "playerSpeed": 3.4,
+  "playerRadius": 0.28,
+  "coneAngleDeg": 52,
+  "coneRange": 7.5,
+  "ambientRadius": 1.5,
+  "fogAlpha": 0.985,
+  "batteryMax": 100,
+  "batteryDrainPerSec": 3.2,
+  "batteryPickup": 35,
+  "creatureSense": 10,
+  "creatureKillRadius": 0.55,
+  "noiseThreshold": 0.1,
+  "eyeRange": 6,
+  "bannerSecs": 7,
+  "mouseAimTimeoutSecs": 3
 }
