@@ -25,8 +25,6 @@
     9
   ],
   "musicLevel": 0.5,
-  "breathBaseSecs": 3.2,
-  "breathMoveSecs": 1.5,
   "noiseRange": 8,
   "stepNoise": 0.35,
   "noiseEventSecs": 0.9,
@@ -36,7 +34,6 @@
   "fearRisePerSec": 0.9,
   "fearFallPerSec": 0.25,
   "fearThreshold": 0.55,
-  "fearBreathBoost": 1.0,
   "sprintMult": 1.55,
   "sprintNoiseMult": 2.4,
   "staminaMax": 100,
@@ -63,5 +60,20 @@
   "o2RefillPerSec": 55,
   "swimMult": 0.72,
   "layerSwitchCd": 1.2,
-  "layerFadeSecs": 0.9
+  "layerFadeSecs": 0.9,
+  "breath": {
+    "calmPeriod": 4.2,
+    "panicPeriod": 0.62,
+    "calmVol": 0.05,
+    "panicVol": 0.55,
+    "inhaleFrac": 0.38,
+    "jitterAtPanic": 0.22,
+    "gaspAbove": 0.8,
+    "raspAbove": 0.55,
+    "panicRise": 1.6,
+    "panicFall": 0.45,
+    "movePanic": 0.18,
+    "sprintPanic": 0.7,
+    "tiredPanic": 0.95
+  }
 }

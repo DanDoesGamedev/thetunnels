@@ -53,7 +53,7 @@ const lib = Object.assign({ seen: {}, read: {}, env: {} }, JSON.parse(localStora
 const saveLib = () => localStorage.setItem('tunnels.library', JSON.stringify(lib));
 // ---- state ----
 const Q = new URLSearchParams(location.search); // dev flags: ?nofog ?level=N
-let layer = 'surf', layers = {}, o2 = 100, switchCd = 0, fade = 0, lastSight = -99, startPos = [1.5, 1.5], levelTime = 0, torchDim = 0, hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
+let layer = 'surf', layers = {}, o2 = 100, switchCd = 0, fade = 0, lastSight = -99, startPos = [1.5, 1.5], levelTime = 0, torchDim = 0, hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathPhase = 0, breathPeriod = 4, panic = 0, breathAmp = .02,  voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
 const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#' || hazards[c]?.kind === 'wall'; };
 
 function mkCreature(def, x, y) {
@@ -321,8 +321,20 @@ function update(dt) {
     }
   }
   noiseLevel = Math.max(0, noiseLevel - T.noiseDecayPerSec * dt);
-  breathT -= dt; const bi = Math.min(1, Math.max(noise * .6, fear * T.fearBreathBoost, sprinting ? 1 : 0, tired ? .8 : 0));
-  if (breathT <= 0) { A.breathe(bi); breathT = (bi > .1 ? T.breathMoveSecs : T.breathBaseSecs) / 2 * (1 - fear * .5); }
+  { // breathing: one smoothed panic value drives breath speed, depth, loudness, rasp and the chest animation
+    const B = T.breath, target = Math.min(1, Math.max(fear, noise > .1 ? B.movePanic : 0, sprinting ? B.sprintPanic : 0, tired ? B.tiredPanic : 0, hp < T.healthMax ? .3 : 0, layer === 'under' && o2 < 30 ? 1 - o2 / 30 : 0));
+    panic += (target - panic) * Math.min(1, dt * (target > panic ? B.panicRise : B.panicFall));
+    breathPhase += dt / breathPeriod;
+    if (breathPhase >= 1) { // start the next breath
+      breathPhase -= 1; const j = 1 + (Math.random() - .5) * 2 * B.jitterAtPanic * panic;
+      breathPeriod = (B.calmPeriod + (B.panicPeriod - B.calmPeriod) * Math.pow(panic, .8)) * j;
+      const gasp = panic > B.gaspAbove && Math.random() < .3;
+      if (gasp) breathPeriod *= .7;
+      const inh = breathPeriod * B.inhaleFrac * (gasp ? .6 : 1), exh = breathPeriod * (1 - B.inhaleFrac) * .9;
+      breathAmp = .02 + .07 * panic;
+      A.breath({ inhale: inh, exhale: exh, vol: B.calmVol + (B.panicVol - B.calmVol) * panic, panic, gasp });
+    }
+  }
   A.tickMusic(dt);
   if (now - mouseAt < T.mouseAimTimeoutSecs && mouse) face = Math.atan2(mouse[1] - H / 2, mouse[0] - W / 2);
   else if (m > 0.1) face = Math.atan2(iy, ix);
@@ -467,9 +479,9 @@ function drawCreature(c, x, y, s) {
   (SHAPES[c.def.shape] || SHAPES.shade)(c, s); ctx.restore();
 }
 function drawPlayer(x, y, s) {
-  const br = Math.sin(now * (noise > .1 ? 9 : 2.4)), bob = noise > .1 ? Math.abs(Math.sin(now * 9)) * s * .03 : 0;
+  const ph = breathPhase, inf = T.breath.inhaleFrac, br = ph < inf ? Math.sin(ph / inf * Math.PI / 2) : Math.cos((ph - inf) / (1 - inf) * Math.PI / 2), bob = noise > .1 ? Math.abs(Math.sin(now * 9)) * s * .03 : 0;
   ctx.save(); ctx.translate(x, y - bob); ctx.rotate(face);
-  ctx.fillStyle = '#d8d2c4'; ctx.beginPath(); ctx.ellipse(0, 0, s * (.22 + br * .015), s * (.27 + br * .02), 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#d8d2c4'; ctx.beginPath(); ctx.ellipse(0, 0, s * (.22 + br * breathAmp * .8), s * (.27 + br * breathAmp), 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#d8d2c4';
   if (lost !== 'arm') { ctx.beginPath(); ctx.ellipse(s * .05, s * .24, s * .1, s * .06, 0, 0, 7); ctx.fill(); }
   ctx.beginPath(); ctx.ellipse(s * .05, -s * .24, s * .1, s * .06, 0, 0, 7); ctx.fill();
@@ -573,4 +585,4 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 setState('title'); load(0); requestAnimationFrame(frame);
-window.__tunnels = { get layer() { return layer; }, get o2() { return o2; }, get hp() { return hp; }, get remains() { return remains; }, get chat() { return chat; }, get p() { return p; }, get creatures() { return creatures; }, get state() { return state; }, get level() { return level; } };
+window.__tunnels = { get panic() { return panic; }, get breathPeriod() { return breathPeriod; }, get breathPhase() { return breathPhase; }, get layer() { return layer; }, get o2() { return o2; }, get hp() { return hp; }, get remains() { return remains; }, get chat() { return chat; }, get p() { return p; }, get creatures() { return creatures; }, get state() { return state; }, get level() { return level; } };
