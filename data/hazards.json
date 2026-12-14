@@ -8,7 +8,8 @@
    "Ow! Spikes. Brilliant.",
    "Great, now I'm leaking."
   ],
-  "death": "Impaled on spikes."
+  "death": "Impaled on spikes.",
+  "rule": "Floor spikes. One bloody hit, then you bounce away."
  },
  "v": {
   "name": "sharp rock",
@@ -19,6 +20,7 @@
    "Razor rock. Of course.",
    "Ah! The wall bit me."
   ],
-  "death": "Cut open on sharp rock."
+  "death": "Cut open on sharp rock.",
+  "rule": "Razor-sharp rock walls. Don't brush them."
  }
 }

@@ -1,7 +1,7 @@
 // The Tunnels. Content in data/*.json (levels, creatures, diary); feel in data/tunables.json.
 import * as A from './audio.js';
 const $ = id => document.getElementById(id);
-const canvas = $('game'), ctx = canvas.getContext('2d');
+const canvas = $('game'); let ctx = canvas.getContext('2d'); const mainCtx = ctx;
 const fog = document.createElement('canvas'), fctx = fog.getContext('2d');
 const [T, levels, creatureDefs, diary, floors, hazards] = await Promise.all(
   ['tunables', 'levels', 'creatures', 'diary', 'floors', 'hazards'].map(n => fetch(`data/${n}.json`).then(r => r.json())));
@@ -49,12 +49,20 @@ const DEFAULT_BIND = JSON.parse(JSON.stringify(BIND));
 try { Object.assign(BIND, JSON.parse(localStorage.getItem('tunnels.keys') || '{}')); } catch {}
 const down = a => BIND[a].some(k => keys.has(k));
 let capturing = null; // action being rebound
+const lib = Object.assign({ seen: {}, read: {}, env: {} }, JSON.parse(localStorage.getItem('tunnels.library') || '{}'));
+const saveLib = () => localStorage.setItem('tunnels.library', JSON.stringify(lib));
 // ---- state ----
 const Q = new URLSearchParams(location.search); // dev flags: ?nofog ?level=N
-let hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
+let lastSight = -99, startPos = [1.5, 1.5], levelTime = 0, torchDim = 0, hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
 const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#' || hazards[c]?.kind === 'wall'; };
 
+function mkCreature(def, x, y) {
+  const c = { def, x, y, lit: false, home: [x, y], ang: Math.random() * 6 };
+  if (def.segments) c.segs = Array.from({ length: def.segments }, () => ({ x, y }));
+  return c;
+}
 function load(n) {
+  levelTime = 0; torchDim = 0; for (const tm of levels[n].timed || []) tm.done = false;
   level = n;
   const rows = levels[n].map;
   map = rows.map(r => [...r]);
@@ -63,10 +71,10 @@ function load(n) {
   const lines = diary.filter(d => d.level === n);
   rows.forEach((row, y) => [...row].forEach((c, x) => {
     const cx = x + .5, cy = y + .5;
-    if (c === 'S') p = { x: cx, y: cy };
+    if (c === 'S') { p = { x: cx, y: cy }; startPos = [cx, cy]; }
     else if (c === 'B') items.push({ kind: 'battery', x: cx, y: cy });
-    else if (c === 'D') items.push({ kind: 'diary', x: cx, y: cy, text: lines[diaryIdx++ % Math.max(lines.length, 1)]?.text || '...' });
-    else if (defById[c]) creatures.push({ def: defById[c], x: cx, y: cy, lit: false, home: [cx, cy] });
+    else if (c === 'D') { const dl = lines[diaryIdx++ % Math.max(lines.length, 1)]; items.push({ kind: 'diary', x: cx, y: cy, text: dl?.text || '...', creature: dl?.creature }); }
+    else if (defById[c]) creatures.push(mkCreature(defById[c], cx, cy));
     if (!'#.E'.includes(c) && !floors[c] && !hazards[c]) map[y][x] = '.';
   }));
   events = []; remains = []; blood = []; hp = T.healthMax; graceT = 0; slowT = 0; kb = null; lost = null; if (n > 0) chatSay('You patch yourself up.'); stamina = T.staminaMax; tired = false; fear = 0; noiseLevel = 0; torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
@@ -188,7 +196,7 @@ function rebind(code) {
 }
 $('btnResetKeys').addEventListener('click', () => { for (const k in DEFAULT_BIND) BIND[k] = [...DEFAULT_BIND[k]]; localStorage.removeItem('tunnels.keys'); capturing = null; renderKeys(); });
 renderKeys();
-const panel = $('settings'), mainUI = ['ovSub', 'btnPlay', 'btnSettings', 'help'];
+const panel = $('settings'), libPanel = $('library'), mainUI = ['ovSub', 'btnPlay', 'btnSettings', 'btnLibrary', 'help'];
 function showSettings(on) { panel.hidden = !on; mainUI.forEach(id => { $(id).style.display = on ? 'none' : ''; }); if (on) A.init(); }
 panel.querySelectorAll('[data-k]').forEach(el => {
   const k = el.dataset.k, chk = el.type === 'checkbox';
@@ -196,6 +204,39 @@ panel.querySelectorAll('[data-k]').forEach(el => {
   el.addEventListener('input', () => { A.settings[k] = chk ? el.checked : +el.value; A.saveSettings(); });
 });
 $('btnSettings').addEventListener('click', () => showSettings(true));
+function showLibrary(on, tab = 'mon') { libPanel.hidden = !on; mainUI.forEach(id => { $(id).style.display = on ? 'none' : ''; }); if (on) { A.init(); renderLibrary(tab); } }
+function renderLibrary(tab) {
+  $('tabMon').classList.toggle('on', tab === 'mon'); $('tabEnv').classList.toggle('on', tab === 'env');
+  const list = $('libList'); list.innerHTML = '';
+  const row = (draw, title, text, locked) => {
+    const d = document.createElement('div'); d.className = 'lib' + (locked ? ' locked' : '');
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; draw(cv.getContext('2d'));
+    const t = document.createElement('div'); t.innerHTML = `<b></b><small></small>`; t.querySelector('b').textContent = title; t.querySelector('small').textContent = text;
+    d.append(cv, t); list.append(d);
+  };
+  if (tab === 'mon') {
+    const n = creatureDefs.filter(c => lib.seen[c.id] && lib.read[c.id]).length;
+    const h = document.createElement('small'); h.textContent = `Fully studied: ${n}/${creatureDefs.length}. Meet a monster, then find its diary page.`; list.append(h);
+    for (const def of creatureDefs) {
+      const seen = lib.seen[def.id], full = seen && lib.read[def.id];
+      row(c2 => { if (!seen) { c2.fillStyle = '#2a2d36'; c2.fillRect(0, 0, 128, 128); return; } ctx = c2; try { const f = { def, ang: 0, lit: true, x: 0, y: 0, segs: Array.from({ length: def.segments || 0 }, (_, i) => ({ x: -.3 * (i + 1), y: 0 })) };
+          c2.fillStyle = '#14161c'; c2.fillRect(0, 0, 128, 128); drawCreature(f, 64, 64, 110); } finally { ctx = mainCtx; } },
+        full ? def.name : seen ? def.name + ' (unstudied)' : '???',
+        full ? `${def.rule} ${def.lore}` : seen ? 'You have seen it. Find the diary page that explains it.' : 'Not yet encountered.', !seen);
+    }
+  } else {
+    const entries = [...Object.entries(floors), ...Object.entries(hazards)];
+    for (const [ch, e] of entries) {
+      const got = lib.env[ch];
+      row(c2 => { c2.fillStyle = got ? e.color : '#2a2d36'; c2.fillRect(0, 0, 128, 128); if (got && e.kind) { c2.fillStyle = '#c9c9d2'; for (let i = 0; i < 4; i++) { c2.beginPath(); c2.moveTo(16 + i * 28, 100); c2.lineTo(30 + i * 28, 30); c2.lineTo(44 + i * 28, 100); c2.fill(); } } },
+        got ? e.name[0].toUpperCase() + e.name.slice(1) : '???', got ? e.rule : 'Not yet discovered.', !got);
+    }
+  }
+}
+$('btnLibrary').addEventListener('click', () => showLibrary(true));
+$('btnLibBack').addEventListener('click', () => { showLibrary(false); A.ui(); });
+$('tabMon').addEventListener('click', () => renderLibrary('mon'));
+$('tabEnv').addEventListener('click', () => renderLibrary('env'));
 $('btnBack').addEventListener('click', () => { showSettings(false); A.ui(); });
 $('btnPlay').addEventListener('click', () => {
   A.init(); A.ui();
@@ -219,7 +260,7 @@ const coneHalf = () => T.coneAngleDeg * Math.PI / 360;
 function inBeam(x, y) {
   if (!torchOn || battery <= 0) return false;
   const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
-  if (d > T.coneRange) return false;
+  if (d > T.coneRange * (1 - torchDim)) return false;
   if (d > 0.4) { let a = Math.atan2(dy, dx) - face; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) > coneHalf()) return false; }
   return hasLOS(p.x, p.y, x, y);
 }
@@ -269,6 +310,10 @@ function update(dt) {
   if (torchOn && battery > 0) battery = Math.max(0, battery - T.batteryDrainPerSec * dt);
   const beam = torchOn && battery > 0;
 
+  levelTime += dt;
+  for (const tm of levels[level].timed || []) if (levelTime > tm.after && !tm.done) { tm.done = true; creatures.push(mkCreature(defById[tm.id], startPos[0], startPos[1])); chatSay('Something is following me...'); say('You hear a slow tick behind you.', 3); }
+  torchDim = 0;
+  for (const c of creatures) { if (c.def.dim) { const dd = Math.hypot(c.x - p.x, c.y - p.y); torchDim = Math.max(torchDim, Math.max(0, 1 - dd / c.def.range) * c.def.dim); } }
   for (const c of creatures) {
     c.lit = inBeam(c.x, c.y);
     const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
@@ -289,11 +334,20 @@ function update(dt) {
     let tx = p.x, ty = p.y, td = d;
     if (tr.includes('hearsNoise')) { // goes to the nearest audible noise event, else stays put
       let best = null;
-      for (const e of events) { if (e.from === c) continue; const ed = Math.hypot(e.x - c.x, e.y - c.y); if (ed < e.r && (!best || ed < best.d)) best = { e, d: ed }; }
+      for (const e of events) { if (e.from === c) continue; const ed = Math.hypot(e.x - c.x, e.y - c.y); if (ed < e.r * (c.def.hearMult || 1) && (!best || ed < best.d)) best = { e, d: ed }; }
       if (best) { c.target = [best.e.x, best.e.y]; }
       if (c.target) { tx = c.target[0]; ty = c.target[1]; td = Math.hypot(tx - c.x, ty - c.y); if (td < .35) { c.target = null; go = false; } } else go = false;
     }
     if (tr.includes('knowsWhenScared') && fear < T.fearThreshold) go = false;
+    if (tr.includes('relentless')) go = true;
+    if (tr.includes('bloodOnly') && hp >= T.healthMax) go = false;
+    if (tr.includes('drainsTorch') && d < c.def.range && torchOn && battery > 0) { battery = Math.max(0, battery - c.def.drain * dt); }
+    if (tr.includes('roamsRandomly')) { // aimless: random-walk heading, ignores the player
+      c.ang += (Math.random() - .5) * dt * 4; const nx = c.x + Math.cos(c.ang) * c.def.speed * dt, ny = c.y + Math.sin(c.ang) * c.def.speed * dt;
+      if (solid(nx, ny) || solid(nx + Math.cos(c.ang) * .4, ny + Math.sin(c.ang) * .4)) c.ang += 1.6 + Math.random() * 1.5; else { c.x = nx; c.y = ny; }
+      let px = c.x, py = c.y; for (const sg of c.segs) { const sdx = sg.x - px, sdy = sg.y - py, sd = Math.hypot(sdx, sdy) || 1, gap = .32; if (sd > gap) { sg.x = px + sdx / sd * gap; sg.y = py + sdy / sd * gap; } px = sg.x; py = sg.y; }
+      go = false;
+    }
     if (tr.includes('drawnToLight') && !beam) go = false;
     if (tr.includes('fleeWhenLit') && c.lit) dir = -1;
     if (go) {
@@ -308,12 +362,17 @@ function update(dt) {
     if (near && !vt.near) { A.monsterVoice(c.def.sound, dx, d, T.monsterVoiceRange, true); vt.t = 4; events.push({ x: c.x, y: c.y, r: T.alertNoiseRange, t: .5, from: c }); }
     else if (d < T.monsterVoiceRange && vt.t <= 0) { A.monsterVoice(c.def.sound, dx, d, T.monsterVoiceRange); vt.t = T.monsterIdleSecs[0] + Math.random() * (T.monsterIdleSecs[1] - T.monsterIdleSecs[0]); }
     vt.near = near; voiceT.set(c, vt);
-    if (d < T.creatureKillRadius) {
+    let hitD = d; if (c.segs) for (const sg of c.segs) hitD = Math.min(hitD, Math.hypot(sg.x - p.x, sg.y - p.y));
+    if (hitD < T.creatureKillRadius) {
       if (c.def.touch === 'drain') { battery = Math.max(0, battery - 40); c.x = c.home[0]; c.y = c.home[1]; say('The moth drained your battery!', 2); }
       else if (graceT <= 0 && !remains.length && hurt('creature', c)) return;
       else if (graceT <= 0 && remains.length === 0) {} // wounded once: remains now dropped, creatures go feed
     }
   }
+  let libDirty = false;
+  for (const c of creatures) if (!lib.seen[c.def.id] && (c.lit || Math.hypot(c.x - p.x, c.y - p.y) < T.eyeRange)) { lib.seen[c.def.id] = 1; libDirty = true; if (now - lastSight > 4) { chatSay(lib.read[c.def.id] ? `A ${c.def.name}!` : "Something's there..."); lastSight = now; } }
+  for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const ch = map[Math.floor(p.y) + oy]?.[Math.floor(p.x) + ox]; if ((floors[ch] || hazards[ch]) && !lib.env[ch]) { lib.env[ch] = 1; libDirty = true; } }
+  if (libDirty) saveLib();
   for (const q of remains) { if (q.eaters > 0) q.left -= dt; q.eaters = 0; }
   remains = remains.filter(q => q.left > 0);
   let nearest = 99; for (const c of creatures) nearest = Math.min(nearest, Math.hypot(c.x - p.x, c.y - p.y));
@@ -323,7 +382,7 @@ function update(dt) {
   items = items.filter(it => {
     if (Math.hypot(it.x - p.x, it.y - p.y) > 0.6) return true;
     if (it.kind === 'battery') { battery = Math.min(T.batteryMax, battery + T.batteryPickup); say('Battery +' + T.batteryPickup, 2); }
-    else { found++; say(it.text); }
+    else { found++; say(it.text); if (it.creature) { lib.read[it.creature] = 1; saveLib(); } }
     return false;
   });
   if (map[Math.floor(p.y)][Math.floor(p.x)] === 'E') {
@@ -358,7 +417,30 @@ const SHAPES = {
     for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, s * .15); ctx.quadraticCurveTo(Math.sin(now * 2 + i) * s * .2, s * .4, (i - 1.5) * s * .15, s * .55); ctx.stroke(); }
   }
 };
+Object.assign(SHAPES, {
+  wick(c, s) { const pr = 1 + Math.sin(now * 5) * .15; ctx.shadowColor = c.def.color; ctx.shadowBlur = s * .3;
+    ctx.beginPath(); ctx.arc(0, 0, s * .12 * pr, 0, 7); ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = c.def.color; ctx.lineWidth = s * .03;
+    ctx.beginPath(); ctx.arc(0, 0, s * .26 * pr, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, s * .12); ctx.quadraticCurveTo(s * .08 * Math.sin(now * 4), s * .3, 0, s * .42); ctx.stroke(); },
+  clicker(c, s) { ctx.rotate(c.ang); ctx.beginPath(); ctx.ellipse(0, 0, s * .26, s * .2, 0, 0, 7); ctx.fill(); ctx.strokeStyle = c.def.color; ctx.lineWidth = s * .04;
+    for (const k of [-1, 0, 1]) for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * .08 * k, sd * s * .15); ctx.lineTo(s * (.12 * k + .05), sd * s * (.32 + .04 * Math.sin(now * 12 + k))); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(s * .22, -s * .1); ctx.lineTo(s * .45, -s * .22); ctx.lineTo(s * .36, -s * .04); ctx.moveTo(s * .22, s * .1); ctx.lineTo(s * .45, s * .22); ctx.lineTo(s * .36, s * .04); ctx.fill(); },
+  gloom(c, s) { ctx.beginPath(); for (let i = 0; i <= 18; i++) { const a = i / 18 * 6.283, r = s * (.3 + .08 * Math.sin(a * 3 + now * 2) + .05 * Math.sin(a * 7 - now * 3)); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.fill(); ctx.strokeStyle = '#8a77b5'; ctx.lineWidth = s * .02; ctx.stroke(); ctx.fillStyle = '#f0f0ff'; ctx.beginPath(); ctx.ellipse(0, 0, s * .09, s * .05, 0, 0, 7); ctx.fill(); },
+  serpent(c, s) { const pts = [{ x: c.x, y: c.y }, ...c.segs], sc = s; ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // draw in screen space: translate back using the offsets stored by drawCreature
+    const ox = c._sx - c.x * sc, oy = c._sy - c.y * sc;
+    pts.forEach((q, i) => { const r = sc * (.16 - i * .009); ctx.fillStyle = i % 2 ? c.def.color : '#7aa85c'; ctx.beginPath(); ctx.arc(ox + q.x * sc, oy + q.y * sc, Math.max(r, sc * .06), 0, 7); ctx.fill(); });
+    ctx.fillStyle = '#e8d34a'; const h = pts[0]; ctx.beginPath(); ctx.arc(ox + h.x * sc + Math.cos(c.ang) * sc * .08, oy + h.y * sc + Math.sin(c.ang) * sc * .08, sc * .04, 0, 7); ctx.fill(); },
+  dread(c, s) { ctx.strokeStyle = c.def.color; ctx.lineWidth = s * .05; ctx.lineCap = 'round'; const sw = Math.sin(now * 3) * s * .05;
+    ctx.beginPath(); ctx.moveTo(0, -s * .38); ctx.lineTo(0, s * .12); ctx.moveTo(0, -s * .22); ctx.quadraticCurveTo(-s * .3, -s * .02 + sw, -s * .38, s * .3); ctx.moveTo(0, -s * .22); ctx.quadraticCurveTo(s * .3, -s * .02 - sw, s * .38, s * .3);
+    ctx.moveTo(0, s * .12); ctx.lineTo(-s * .12, s * .4); ctx.moveTo(0, s * .12); ctx.lineTo(s * .12, s * .4); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, -s * .44, s * .07, s * .11, 0, 0, 7); ctx.fill(); },
+  hollow(c, s) { ctx.beginPath(); ctx.moveTo(-s * .2, -s * .32); ctx.lineTo(s * .2, -s * .32); ctx.lineTo(s * .03, 0); ctx.lineTo(s * .2, s * .32); ctx.lineTo(-s * .2, s * .32); ctx.lineTo(-s * .03, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#000'; ctx.lineWidth = s * .02; ctx.beginPath(); ctx.arc(0, 0, s * .1, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(now * 2) * s * .08, Math.sin(now * 2) * s * .08); ctx.stroke(); },
+  gill(c, s) { ctx.rotate(c.ang); ctx.beginPath(); ctx.ellipse(0, 0, s * .34, s * .12, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(-s * .3, 0); ctx.lineTo(-s * .5, -s * .14 + Math.sin(now * 8) * s * .05); ctx.lineTo(-s * .5, s * .14 + Math.sin(now * 8) * s * .05); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, -s * .1); ctx.lineTo(-s * .1, -s * .26); ctx.lineTo(s * .1, -s * .1); ctx.fill(); ctx.fillStyle = '#ff6a6a'; ctx.beginPath(); ctx.arc(s * .24, -s * .03, s * .03, 0, 7); ctx.fill(); }
+});
 function drawCreature(c, x, y, s) {
+  c._sx = x; c._sy = y;
   if (c.feed) { x += (Math.random() - .5) * s * .12; y += (Math.random() - .5) * s * .12; }
   ctx.save(); ctx.translate(x, y); ctx.fillStyle = c.def.color; ctx.globalAlpha = c.lit ? 1 : .85;
   (SHAPES[c.def.shape] || SHAPES.shade)(c, s); ctx.restore();
@@ -399,12 +481,12 @@ function render() {
   fctx.fillStyle = `rgba(0,0,0,${T.fogAlpha})`; fctx.fillRect(0, 0, W, H);
   fctx.globalCompositeOperation = 'destination-out';
   const cx = W / 2, cy = H / 2;
-  let g = fctx.createRadialGradient(cx, cy, 0, cx, cy, T.ambientRadius * s);
+  let g = fctx.createRadialGradient(cx, cy, 0, cx, cy, T.ambientRadius * (1 - torchDim * .5) * s);
   g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   fctx.fillStyle = g; fctx.beginPath(); fctx.arc(cx, cy, T.ambientRadius * s, 0, 7); fctx.fill();
   if (torchOn && battery > 0) {
     const flicker = battery < 20 ? .5 + .5 * Math.sin(now * 40) * Math.random() : 1;
-    const reach = T.coneRange * (.55 + .45 * Math.min(1, battery / 30));
+    const reach = T.coneRange * (1 - torchDim) * (.55 + .45 * Math.min(1, battery / 30));
     g = fctx.createRadialGradient(cx, cy, 0, cx, cy, reach * s);
     g.addColorStop(0, `rgba(0,0,0,${flicker})`); g.addColorStop(.7, `rgba(0,0,0,${flicker*.85})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     fctx.fillStyle = g; fctx.beginPath(); fctx.moveTo(cx, cy);

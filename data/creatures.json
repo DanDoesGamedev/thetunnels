@@ -13,7 +13,8 @@
    "voice": "weep",
    "pitch": 420
   },
-  "shape": "weeper"
+  "shape": "weeper",
+  "lore": "Hunched, wet-eyed. It only stops when it is seen."
  },
  {
   "id": "H",
@@ -30,7 +31,8 @@
    "voice": "growl",
    "pitch": 70
   },
-  "shape": "hound"
+  "shape": "hound",
+  "lore": "Blind, but it smells blood and hears every step."
  },
  {
   "id": "M",
@@ -48,7 +50,8 @@
   },
   "shape": "moth",
   "erratic": 1.0,
-  "eats": false
+  "eats": false,
+  "lore": "Pale and jittery. It loves the torch light."
  },
  {
   "id": "X",
@@ -64,6 +67,136 @@
    "voice": "hiss",
    "pitch": 3000
   },
-  "shape": "shade"
+  "shape": "shade",
+  "lore": "Hates light. Hunts in the dark."
+ },
+ {
+  "id": "U",
+  "name": "Wick",
+  "speed": 1.5,
+  "traits": [
+   "drainsTorch"
+  ],
+  "touch": "drain",
+  "eats": false,
+  "color": "#bfe3ff",
+  "rule": "Drains your torch when close. Slow.",
+  "lore": "A cold wisp that sips light.",
+  "sound": {
+   "voice": "whine",
+   "pitch": 1100
+  },
+  "shape": "wick",
+  "drain": 16,
+  "range": 3.6
+ },
+ {
+  "id": "C",
+  "name": "Clicker",
+  "speed": 2.7,
+  "traits": [
+   "hearsNoise"
+  ],
+  "hearMult": 1.5,
+  "touch": "kill",
+  "color": "#c98f5a",
+  "rule": "Blind and fast. Hunts by sound, hears far.",
+  "lore": "Armoured and eyeless. Clicks as it listens.",
+  "sound": {
+   "voice": "click",
+   "pitch": 1800
+  },
+  "shape": "clicker"
+ },
+ {
+  "id": "G",
+  "name": "Gloom",
+  "speed": 1.6,
+  "traits": [
+   "dimsTorch"
+  ],
+  "touch": "kill",
+  "color": "#4a3a63",
+  "rule": "Makes the dark thicker. Your torch weakens near it.",
+  "lore": "A knot of shadow with one pale eye.",
+  "sound": {
+   "voice": "drone",
+   "pitch": 48
+  },
+  "shape": "gloom",
+  "range": 6.5,
+  "dim": 0.75
+ },
+ {
+  "id": "Z",
+  "name": "Serpent",
+  "speed": 1.9,
+  "traits": [
+   "roamsRandomly"
+  ],
+  "touch": "kill",
+  "color": "#5e8f4a",
+  "rule": "Long and aimless. Never touch any part of it.",
+  "lore": "Many segments, no plan. It goes where it goes.",
+  "sound": {
+   "voice": "rattle",
+   "pitch": 260
+  },
+  "shape": "serpent",
+  "segments": 9
+ },
+ {
+  "id": "F",
+  "name": "Dread",
+  "speed": 2.7,
+  "traits": [
+   "knowsWhenScared"
+  ],
+  "touch": "kill",
+  "color": "#d9d9e8",
+  "rule": "Only knows where you are when you are scared.",
+  "lore": "Tall and faceless. Fear is its compass.",
+  "sound": {
+   "voice": "whisper",
+   "pitch": 2600
+  },
+  "shape": "dread"
+ },
+ {
+  "id": "T",
+  "name": "Patience",
+  "speed": 1.8,
+  "traits": [
+   "relentless"
+  ],
+  "touch": "kill",
+  "color": "#a89c7a",
+  "rule": "Arrives as time passes. Never stops.",
+  "lore": "It was always coming. Now it is here.",
+  "sound": {
+   "voice": "tick",
+   "pitch": 1400
+  },
+  "shape": "hollow",
+  "timed": true
+ },
+ {
+  "id": "L",
+  "name": "Bloodgill",
+  "speed": 2.4,
+  "traits": [
+   "smellsBlood",
+   "amphibious",
+   "bloodOnly"
+  ],
+  "touch": "kill",
+  "color": "#3d8f9a",
+  "rule": "Land or water. Only comes for the bleeding.",
+  "lore": "At home in both worlds. It follows blood.",
+  "sound": {
+   "voice": "whine",
+   "pitch": 380
+  },
+  "shape": "gill"
  }
 ]
