@@ -17,3 +17,6 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-14 | Fear rises with nearest-creature proximity; drives breathing and a `knowsWhenScared` trait (creature row comes in phase 5) | Fear meter + fear-only hunter | |
 | 2026-12-14 | Sprint = hold Shift (touch: Run button), x1.55 speed, drains stamina, locks until 30%; each step is 2.4x louder | Noise tradeoff for speed | |
 | 2026-12-14 | Remapping rebinds an action to a single key (conflicts steal the key), saved in localStorage `tunnels.keys`; touch controls fixed | Simplest model that avoids double-binding | |
+| 2026-12-14 | Health is 2 hits (data: healthMax). First creature hit drops "remains" (arm/leg/chunk); every eater within 8 tiles goes to devour them (5s) and ignores the player, so no insta-gank. Second hit kills. Wound resets each new level ("you patch yourself up") | Matches Dan's brief; no heal pickup yet | |
+| 2026-12-14 | Hazards are map chars in data/hazards.json: `^` spikes (floor) and `v` sharp rock (solid wall). Touch = one hit, bounce away, loud noise, chat quip, no remains | Environmental damage per brief | |
+| 2026-12-14 | Wounded players drip blood; `smellsBlood` creatures (Hound) sense you from 9 tiles. Moth has `eats:false` (drains battery instead of feeding) | Blood detection per brief | |

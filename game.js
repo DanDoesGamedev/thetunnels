@@ -3,8 +3,8 @@ import * as A from './audio.js';
 const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
 const fog = document.createElement('canvas'), fctx = fog.getContext('2d');
-const [T, levels, creatureDefs, diary, floors] = await Promise.all(
-  ['tunables', 'levels', 'creatures', 'diary', 'floors'].map(n => fetch(`data/${n}.json`).then(r => r.json())));
+const [T, levels, creatureDefs, diary, floors, hazards] = await Promise.all(
+  ['tunables', 'levels', 'creatures', 'diary', 'floors', 'hazards'].map(n => fetch(`data/${n}.json`).then(r => r.json())));
 const defById = Object.fromEntries(creatureDefs.map(d => [d.id, d]));
 
 let W = 0, H = 0, scale = 1;
@@ -51,8 +51,8 @@ const down = a => BIND[a].some(k => keys.has(k));
 let capturing = null; // action being rebound
 // ---- state ----
 const Q = new URLSearchParams(location.search); // dev flags: ?nofog ?level=N
-let stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
-const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#'; };
+let hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
+const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#' || hazards[c]?.kind === 'wall'; };
 
 function load(n) {
   level = n;
@@ -67,9 +67,9 @@ function load(n) {
     else if (c === 'B') items.push({ kind: 'battery', x: cx, y: cy });
     else if (c === 'D') items.push({ kind: 'diary', x: cx, y: cy, text: lines[diaryIdx++ % Math.max(lines.length, 1)]?.text || '...' });
     else if (defById[c]) creatures.push({ def: defById[c], x: cx, y: cy, lit: false, home: [cx, cy] });
-    if (!'#.E'.includes(c) && !floors[c]) map[y][x] = '.';
+    if (!'#.E'.includes(c) && !floors[c] && !hazards[c]) map[y][x] = '.';
   }));
-  events = []; stamina = T.staminaMax; tired = false; fear = 0; noiseLevel = 0; torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
+  events = []; remains = []; blood = []; hp = T.healthMax; graceT = 0; slowT = 0; kb = null; lost = null; if (n > 0) chatSay('You patch yourself up.'); stamina = T.staminaMax; tired = false; fear = 0; noiseLevel = 0; torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
   buildTexture(); face = 0; say(levels[n].name, 3); A.startMusic(levels[n].music, T);
 }
 const hash = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -87,6 +87,8 @@ function buildTexture() {
       t.fillStyle = i % 3 === 0 ? 'rgba(0,0,0,.25)' : i % 3 === 1 ? 'rgba(160,140,110,.28)' : 'rgba(70,55,40,.4)';
       t.beginPath(); t.ellipse(px + a * TS, py + b * TS, r * 1.4, r, a * 6, 0, 7); t.fill();
     }
+    const hz = hazards[map[y][x]];
+    if (hz?.kind === 'floor') { t.fillStyle = hz.color; for (let i = 0; i < 5; i++) { const sx2 = px + 4 + (i % 3) * 10 + (i > 2 ? 5 : 0), sy2 = py + 8 + (i > 2 ? 14 : 0); t.beginPath(); t.moveTo(sx2 - 4, sy2 + 8); t.lineTo(sx2, sy2 - 5); t.lineTo(sx2 + 4, sy2 + 8); t.fill(); } }
     const fl = floors[map[y][x]];
     if (fl) { t.fillStyle = fl.color + 'cc'; t.beginPath(); t.ellipse(px + TS / 2, py + TS / 2, TS * .46, TS * .4, hash(x, y, 70) * 3, 0, 7); t.fill();
       t.strokeStyle = 'rgba(255,255,255,.15)'; t.beginPath(); t.ellipse(px + TS / 2, py + TS / 2, TS * .3, TS * .22, 0, 0, 7); t.stroke(); }
@@ -105,9 +107,43 @@ function buildTexture() {
       }
     }
   }
+  for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) { // sharp rock: red-edged shards on open sides
+    if (hazards[map[y][x]]?.kind !== 'wall') continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (wall(x + dx, y + dy)) continue;
+      for (let i = 0; i < 5; i++) {
+        const al = (i + .5) / 5, bx = (x + .5 + dx * .5) * TS + (dy ? (al - .5) * TS : 0), by = (y + .5 + dy * .5) * TS + (dx ? (al - .5) * TS : 0);
+        t.fillStyle = i % 2 ? '#c9c9d2' : '#a33'; t.beginPath(); t.moveTo(bx - dy * 4, by - dx * 4); t.lineTo(bx + dx * 9, by + dy * 9); t.lineTo(bx + dy * 4, by + dx * 4); t.fill();
+      }
+    }
+  }
   for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) if (wall(x, y)) { // rock grain
     for (let i = 0; i < 4; i++) { t.fillStyle = 'rgba(255,255,255,.04)'; t.fillRect(x * TS + hash(x, y, i) * TS, y * TS + hash(x, y, i + 9) * TS, 6, 2); }
   }
+}
+function chatSay(t) { chat.push({ t, age: 0 }); if (chat.length > 5) chat.shift(); }
+function hurt(kind, src) { // kind: 'creature' | 'env'
+  if (graceT > 0) return false;
+  hp--; graceT = T.hitGraceSecs; slowT = T.hitSlowSecs; A.hurt();
+  if (hp <= 0) { deathNote = kind === 'env' ? src.death : `The ${src.def.name}. ${src.def.rule}`; setState('dead'); return true; }
+  emitNoise(p.x, p.y, T.hazardNoise);
+  if (kind === 'creature') {
+    lost = ['arm', 'leg', 'chunk'][Math.floor(Math.random() * 3)];
+    remains.push({ x: p.x, y: p.y, left: T.devourSecs, kind: lost, eaters: 0 });
+    chatSay(lost === 'arm' ? 'AAGH! My arm!' : lost === 'leg' ? 'My leg!! It took my leg!' : 'It tore a chunk out of me!');
+  } else {
+    const ang = Math.atan2(p.y - src.y, p.x - src.x); kb = { vx: Math.cos(ang) * T.bounceSpeed, vy: Math.sin(ang) * T.bounceSpeed, t: T.bounceSecs };
+    chatSay(src.h.quips[Math.floor(Math.random() * src.h.quips.length)]);
+  }
+  return false;
+}
+function hazardAt() { // returns {x,y,h,death} if the player touches a hazard tile
+  const r = T.playerRadius + .08;
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r, c = map[Math.floor(y)]?.[Math.floor(x)];
+    if (hazards[c]) return { x: Math.floor(x) + .5, y: Math.floor(y) + .5, h: hazards[c], death: hazards[c].death };
+  }
+  const c = map[Math.floor(p.y)][Math.floor(p.x)]; return hazards[c] ? { x: Math.floor(p.x) + .5, y: Math.floor(p.y) + .5, h: hazards[c], death: hazards[c].death } : null;
 }
 function emitNoise(x, y, loud) { // loud 0..~1 -> radius in tiles
   events.push({ x, y, r: loud * T.noiseRange, t: T.noiseEventSecs });
@@ -200,8 +236,20 @@ function update(dt) {
   const sprinting = wantSprint && !tired && stamina > 0;
   if (sprinting) { stamina = Math.max(0, stamina - T.staminaDrainPerSec * dt); if (stamina <= 0) tired = true; }
   else stamina = Math.min(T.staminaMax, stamina + T.staminaRegenPerSec * (m > .1 ? .6 : 1.6) * dt);
-  const sp = T.playerSpeed * (fl?.speed ?? 1) * (sprinting ? T.sprintMult : 1) * dt;
+  if (graceT > 0) graceT -= dt;
+  let slow = 1; if (slowT > 0) { slowT -= dt; slow = T.hitSlowMult; }
+  const sp = T.playerSpeed * (fl?.speed ?? 1) * (sprinting ? T.sprintMult : 1) * slow * dt;
   move(p, ix * sp, iy * sp, T.playerRadius);
+  if (kb) { move(p, kb.vx * dt, kb.vy * dt, T.playerRadius); if ((kb.t -= dt) <= 0) kb = null; }
+  const hz = hazardAt(); if (hz && !kb && hurt('env', hz)) return;
+  if (hp < T.healthMax) { bloodT -= dt; if (bloodT <= 0) { blood.push({ x: p.x + (Math.random() - .5) * .2, y: p.y + (Math.random() - .5) * .2, r: .04 + Math.random() * .05 }); if (blood.length > 120) blood.shift(); bloodT = T.bloodDripSecs; } }
+  // ECG: sample a trace at 90Hz; beep on each R-spike
+  ecgT += dt; const per = hp < T.healthMax ? T.ecgWoundedSecs : T.ecgNormalSecs;
+  while (ecgT > 1 / 90) { ecgT -= 1 / 90; beatT += 1 / 90; if (beatT > per * (hp < T.healthMax ? .75 + Math.random() * .5 : 1)) { beatT = 0; A.beep(hp < T.healthMax ? 620 : 880); }
+    const ph = beatT / per; let y = hp < T.healthMax ? (Math.random() - .5) * .25 : 0;
+    if (ph < .06) y += ph / .06; else if (ph < .12) y += 1 - (ph - .06) / .06 * 1.6; else if (ph < .18) y += -.6 + (ph - .12) / .06 * .6; else if (ph > .3 && ph < .45) y += Math.sin((ph - .3) / .15 * Math.PI) * .25;
+    ecg.push(y); if (ecg.length > 140) ecg.shift(); }
+  for (const c of chat) c.age += dt; chat = chat.filter(c => c.age < T.chatSecs);
   noise = Math.hypot(ix, iy);
   stepAcc += noise * sp;
   if (stepAcc > T.stepDistance) {
@@ -226,6 +274,17 @@ function update(dt) {
     const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
     const tr = c.def.traits;
     let go = d < T.creatureSense && d > 0.01, dir = 1;
+    if (tr.includes('smellsBlood') && hp < T.healthMax && d < T.bloodSmellRange) go = d > 0.01;
+    // feeding: eaters go to the nearest remains and devour them, ignoring the player
+    let feeding = false;
+    if (c.def.eats !== false && remains.length) {
+      let r = null, rd = 99; for (const q of remains) { const qd = Math.hypot(q.x - c.x, q.y - c.y); if (qd < rd) { rd = qd; r = q; } }
+      if (r && rd < T.feedAttractRange) {
+        if (rd > T.feedReach) { const a = Math.atan2(r.y - c.y, r.x - c.x); c.ang = a; move(c, Math.cos(a) * c.def.speed * dt, Math.sin(a) * c.def.speed * dt, .3); }
+        else { r.eaters++; c.feed = r; c.jit = now; }
+        continue;
+      }
+    } else c.feed = null;
     if (tr.includes('freezeWhenLit') && c.lit) go = false;
     let tx = p.x, ty = p.y, td = d;
     if (tr.includes('hearsNoise')) { // goes to the nearest audible noise event, else stays put
@@ -251,9 +310,12 @@ function update(dt) {
     vt.near = near; voiceT.set(c, vt);
     if (d < T.creatureKillRadius) {
       if (c.def.touch === 'drain') { battery = Math.max(0, battery - 40); c.x = c.home[0]; c.y = c.home[1]; say('The moth drained your battery!', 2); }
-      else { deathNote = `The ${c.def.name}. ${c.def.rule}`; return setState('dead'); }
+      else if (graceT <= 0 && !remains.length && hurt('creature', c)) return;
+      else if (graceT <= 0 && remains.length === 0) {} // wounded once: remains now dropped, creatures go feed
     }
   }
+  for (const q of remains) { if (q.eaters > 0) q.left -= dt; q.eaters = 0; }
+  remains = remains.filter(q => q.left > 0);
   let nearest = 99; for (const c of creatures) nearest = Math.min(nearest, Math.hypot(c.x - p.x, c.y - p.y));
   const threat = Math.max(0, 1 - nearest / T.fearRange);
   fear = threat > fear ? Math.min(1, fear + T.fearRisePerSec * dt * (.4 + threat)) : Math.max(0, fear - T.fearFallPerSec * dt);
@@ -297,6 +359,7 @@ const SHAPES = {
   }
 };
 function drawCreature(c, x, y, s) {
+  if (c.feed) { x += (Math.random() - .5) * s * .12; y += (Math.random() - .5) * s * .12; }
   ctx.save(); ctx.translate(x, y); ctx.fillStyle = c.def.color; ctx.globalAlpha = c.lit ? 1 : .85;
   (SHAPES[c.def.shape] || SHAPES.shade)(c, s); ctx.restore();
 }
@@ -304,6 +367,11 @@ function drawPlayer(x, y, s) {
   const br = Math.sin(now * (noise > .1 ? 9 : 2.4)), bob = noise > .1 ? Math.abs(Math.sin(now * 9)) * s * .03 : 0;
   ctx.save(); ctx.translate(x, y - bob); ctx.rotate(face);
   ctx.fillStyle = '#d8d2c4'; ctx.beginPath(); ctx.ellipse(0, 0, s * (.22 + br * .015), s * (.27 + br * .02), 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#d8d2c4';
+  if (lost !== 'arm') { ctx.beginPath(); ctx.ellipse(s * .05, s * .24, s * .1, s * .06, 0, 0, 7); ctx.fill(); }
+  ctx.beginPath(); ctx.ellipse(s * .05, -s * .24, s * .1, s * .06, 0, 0, 7); ctx.fill();
+  if (hp < T.healthMax) { ctx.fillStyle = '#9b1118'; ctx.beginPath(); ctx.ellipse(-s * .04, lost === 'arm' ? s * .2 : -s * .02, s * .1, s * .08, 0, 0, 7); ctx.fill(); }
+  if (graceT > 0 && Math.floor(now * 14) % 2) ctx.globalAlpha = .5;
   ctx.fillStyle = '#e9c9a0'; ctx.beginPath(); ctx.arc(s * .04, 0, s * .12, 0, 7); ctx.fill();
   ctx.fillStyle = '#f5c542'; ctx.fillRect(s * .16, s * .1, s * .22, s * .07); // torch in hand
   ctx.restore();
@@ -318,6 +386,11 @@ function render() {
     ctx.fillStyle = it.kind === 'battery' ? '#5be37a' : '#e8d9a8';
     const r = s * .18; ctx.fillRect(sx(it.x) - r, sy(it.y) - r, r * 2, r * 2);
   }
+  ctx.fillStyle = '#7a0d12'; for (const b of blood) { ctx.beginPath(); ctx.arc(sx(b.x), sy(b.y), b.r * s, 0, 7); ctx.fill(); }
+  for (const q of remains) { ctx.save(); ctx.translate(sx(q.x), sy(q.y)); const k = Math.max(.25, q.left / T.devourSecs); ctx.scale(k, k);
+    ctx.fillStyle = '#8a1018'; ctx.beginPath(); ctx.ellipse(0, 0, s * .26, s * .18, .4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#d8c3a0'; if (q.kind === 'arm') ctx.fillRect(-s * .18, -s * .04, s * .36, s * .08); else if (q.kind === 'leg') ctx.fillRect(-s * .04, -s * .2, s * .08, s * .4); else ctx.fillRect(-s * .08, -s * .08, s * .16, s * .16);
+    ctx.restore(); }
   for (const c of creatures) drawCreature(c, sx(c.x), sy(c.y), s);
   drawPlayer(sx(p.x), sy(p.y), s);
 
@@ -361,6 +434,17 @@ function render() {
   ctx.fillText(torchOn ? 'TORCH ON' : 'TORCH OFF', W - pad, pad + bh + 14 * devicePixelRatio);
   const meter = (label, v, y, col) => { ctx.fillStyle = '#000a'; ctx.fillRect(W - bw - pad, y, bw, bh); ctx.fillStyle = col; ctx.fillRect(W - bw - pad, y, bw * v, bh);
     ctx.fillStyle = '#e6e6e6'; ctx.textAlign = 'right'; ctx.font = `${11 * devicePixelRatio}px system-ui`; ctx.fillText(label, W - pad, y + bh + 12 * devicePixelRatio); };
+  { // health bar + ECG (top-left under Quit)
+    const hx = pad, hy = pad + 46 * devicePixelRatio, hw = 160 * devicePixelRatio, w2 = hp < T.healthMax;
+    ctx.fillStyle = '#000a'; ctx.fillRect(hx, hy, hw, bh); ctx.fillStyle = w2 ? '#c4232b' : '#3fbf5a'; ctx.fillRect(hx, hy, hw * hp / T.healthMax, bh);
+    ctx.fillStyle = '#e6e6e6'; ctx.textAlign = 'left'; ctx.font = `${11 * devicePixelRatio}px system-ui`; ctx.fillText(w2 ? 'WOUNDED' : 'HEALTH', hx, hy + bh + 12 * devicePixelRatio);
+    const ey = hy + bh + 20 * devicePixelRatio, eh = 30 * devicePixelRatio; ctx.fillStyle = '#000a'; ctx.fillRect(hx, ey, hw, eh);
+    ctx.strokeStyle = w2 ? '#ff4d4d' : '#4dff88'; ctx.lineWidth = 1.5 * devicePixelRatio; ctx.beginPath();
+    ecg.forEach((v, i) => { const X = hx + i / 140 * hw, Y = ey + eh * .75 - v * eh * .6; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.stroke();
+    ctx.font = `${13 * devicePixelRatio}px system-ui`; ctx.textAlign = 'left';
+    chat.forEach((c, i) => { ctx.globalAlpha = Math.min(1, (T.chatSecs - c.age) / 1.5); ctx.fillStyle = '#000b'; const ty = ey + eh + (22 + i * 20) * devicePixelRatio, tw = ctx.measureText('You: ' + c.t).width + 12 * devicePixelRatio; ctx.fillRect(hx, ty - 14 * devicePixelRatio, tw, 18 * devicePixelRatio); ctx.fillStyle = '#ffd7a8'; ctx.fillText('You: ' + c.t, hx + 6 * devicePixelRatio, ty); });
+    ctx.globalAlpha = 1;
+  }
   meter('STAMINA', stamina / T.staminaMax, pad + 130 * devicePixelRatio, tired ? '#c0623a' : '#6fd36f');
   meter('NOISE', noiseLevel, pad + 50 * devicePixelRatio, '#7ab8ff');
   meter('FEAR', fear, pad + 90 * devicePixelRatio, fear > T.fearThreshold ? '#ff5a5a' : '#c27aff');
@@ -383,4 +467,4 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 setState('title'); load(0); requestAnimationFrame(frame);
-window.__tunnels = { get p() { return p; }, get creatures() { return creatures; }, get state() { return state; }, get level() { return level; } };
+window.__tunnels = { get hp() { return hp; }, get remains() { return remains; }, get chat() { return chat; }, get p() { return p; }, get creatures() { return creatures; }, get state() { return state; }, get level() { return level; } };

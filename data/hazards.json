@@ -1,0 +1,24 @@
+{
+ "^": {
+  "name": "spikes",
+  "kind": "floor",
+  "color": "#8a8f98",
+  "quips": [
+   "*** those spikes are sharp!",
+   "Ow! Spikes. Brilliant.",
+   "Great, now I'm leaking."
+  ],
+  "death": "Impaled on spikes."
+ },
+ "v": {
+  "name": "sharp rock",
+  "kind": "wall",
+  "color": "#a33",
+  "quips": [
+   "*** that wall is sharp!",
+   "Razor rock. Of course.",
+   "Ah! The wall bit me."
+  ],
+  "death": "Cut open on sharp rock."
+ }
+}
