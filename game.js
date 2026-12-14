@@ -53,7 +53,7 @@ const lib = Object.assign({ seen: {}, read: {}, env: {} }, JSON.parse(localStora
 const saveLib = () => localStorage.setItem('tunnels.library', JSON.stringify(lib));
 // ---- state ----
 const Q = new URLSearchParams(location.search); // dev flags: ?nofog ?level=N
-let layer = 'surf', layers = {}, o2 = 100, switchCd = 0, fade = 0, lastSight = -99, startPos = [1.5, 1.5], levelTime = 0, torchDim = 0, hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathPhase = 0, breathPeriod = 4, panic = 0, breathAmp = .02,  voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
+let beatPulse = 0, hitFlash = 0, layer = 'surf', layers = {}, o2 = 100, switchCd = 0, fade = 0, lastSight = -99, startPos = [1.5, 1.5], levelTime = 0, torchDim = 0, hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathPhase = 0, breathPeriod = 4, panic = 0, breathAmp = .02,  voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
 const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#' || hazards[c]?.kind === 'wall'; };
 
 function mkCreature(def, x, y) {
@@ -143,7 +143,7 @@ function switchLayer(to) {
 function chatSay(t) { chat.push({ t, age: 0 }); if (chat.length > 5) chat.shift(); }
 function hurt(kind, src) { // kind: 'creature' | 'env'
   if (graceT > 0) return false;
-  hp--; graceT = T.hitGraceSecs; slowT = T.hitSlowSecs; A.hurt();
+  hp--; hitFlash = 1; graceT = T.hitGraceSecs; slowT = T.hitSlowSecs; A.hurt();
   if (hp <= 0) { deathNote = kind === 'env' ? src.death : `The ${src.def.name}. ${src.def.rule}`; setState('dead'); return true; }
   emitNoise(p.x, p.y, T.hazardNoise);
   if (kind === 'creature') {
@@ -294,6 +294,7 @@ function update(dt) {
   const sp = T.playerSpeed * (fl?.speed ?? 1) * (sprinting ? T.sprintMult : 1) * (swimming ? T.swimMult : 1) * slow * dt;
   move(p, ix * sp, iy * sp, T.playerRadius);
   if (kb) { move(p, kb.vx * dt, kb.vy * dt, T.playerRadius); if ((kb.t -= dt) <= 0) kb = null; }
+  beatPulse = Math.max(0, beatPulse - dt * 2.2); hitFlash = Math.max(0, hitFlash - dt / T.damageFlashSecs);
   if (switchCd > 0) switchCd -= dt; if (fade > 0) fade -= dt / T.layerFadeSecs;
   const here = map[Math.floor(p.y)][Math.floor(p.x)];
   if (!swimming && floors[here]?.deep && switchCd <= 0) { switchLayer('under'); return; }
@@ -306,7 +307,7 @@ function update(dt) {
   if (hp < T.healthMax) { bloodT -= dt; if (bloodT <= 0) { blood.push({ x: p.x + (Math.random() - .5) * .2, y: p.y + (Math.random() - .5) * .2, r: .04 + Math.random() * .05 }); if (blood.length > 120) blood.shift(); bloodT = T.bloodDripSecs; } }
   // ECG: sample a trace at 90Hz; beep on each R-spike
   ecgT += dt; const per = hp < T.healthMax ? T.ecgWoundedSecs : T.ecgNormalSecs;
-  while (ecgT > 1 / 90) { ecgT -= 1 / 90; beatT += 1 / 90; if (beatT > per * (hp < T.healthMax ? .75 + Math.random() * .5 : 1)) { beatT = 0; A.beep(hp < T.healthMax ? 620 : 880); }
+  while (ecgT > 1 / 90) { ecgT -= 1 / 90; beatT += 1 / 90; if (beatT > per * (hp < T.healthMax ? .75 + Math.random() * .5 : 1)) { beatT = 0; A.beep(hp < T.healthMax ? 620 : 880); beatPulse = 1; }
     const ph = beatT / per; let y = hp < T.healthMax ? (Math.random() - .5) * .25 : 0;
     if (ph < .06) y += ph / .06; else if (ph < .12) y += 1 - (ph - .06) / .06 * 1.6; else if (ph < .18) y += -.6 + (ph - .12) / .06 * .6; else if (ph > .3 && ph < .45) y += Math.sin((ph - .3) / .15 * Math.PI) * .25;
     ecg.push(y); if (ecg.length > 140) ecg.shift(); }
@@ -542,6 +543,12 @@ function render() {
     }
   }
   if (layer === 'under') { ctx.fillStyle = 'rgba(20,90,140,.16)'; ctx.fillRect(0, 0, W, H); }
+  if (hp < T.healthMax || hitFlash > 0) { // pulsing red border, in time with the ECG beep
+    const a = (hp < T.healthMax ? T.damageBorderBase + T.damageBorderPulse * beatPulse : 0) + hitFlash * T.damageFlashAlpha;
+    const gr = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .28, W / 2, H / 2, Math.hypot(W, H) * .55);
+    gr.addColorStop(0, 'rgba(160,0,10,0)'); gr.addColorStop(1, `rgba(190,0,15,${Math.min(.9, a)})`);
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  }
   if (fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, fade)})`; ctx.fillRect(0, 0, W, H); }
   // HUD
   const pad = 14 * devicePixelRatio, bw = 160 * devicePixelRatio, bh = 12 * devicePixelRatio;
