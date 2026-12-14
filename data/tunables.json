@@ -75,5 +75,9 @@
     "movePanic": 0.18,
     "sprintPanic": 0.7,
     "tiredPanic": 0.95
-  }
+  },
+  "damageBorderBase": 0.22,
+  "damageBorderPulse": 0.5,
+  "damageFlashAlpha": 0.5,
+  "damageFlashSecs": 0.9
 }
