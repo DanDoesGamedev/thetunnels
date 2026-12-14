@@ -20,34 +20,18 @@ A torch with a dying battery. Every creature is a puzzle with one or two rules. 
 
 Controls (remappable in Settings): WASD/arrows (or drag on touch), mouse aim, Shift/Run to sprint, Space/F or Torch button for the light, P to pause. Meters: battery, noise, fear, stamina, health (ECG), air underwater. Pause menu has a monster and environment library.
 
-Content lives in `data/*.json` (levels, creatures, diary, tunables).
+## Develop
 
-# DDGD.io template
+- Static, no build step. Serve the folder (e.g. `npx serve .`) and open `index.html`.
+- Content lives in `data/*.json` (levels, creatures, floors, hazards, props, diary, tunables).
+- Checks: `npm test` (balance and level checks) and `node scripts/validate-manifest.mjs`.
+- Design: `specs/design.md`. Choices: `specs/decisions.md` (append-only).
 
-Template for browser games on [dandoesgamedev.github.io](https://dandoesgamedev.github.io/).
-Each game gets its own repo, its own page at `https://dandoesgamedev.github.io/<repo>/`, and a card on the hub automatically.
+## Hub integration
 
-## New game checklist
+The hub ([dandoesgamedev.github.io](https://dandoesgamedev.github.io/)) lists this game from `ddgd.json` at the repo root, on its hourly **Sync games** run.
 
-1. **Use this template** → owner **DanDoesGamedev**, name e.g. `giant-lob.io`, **Public**.
-2. **Settings → Pages → Source: GitHub Actions** (one-time; the workflow can't switch this on itself).
-3. Edit `ddgd.json` (title, tag, detail). Set `"status": "live"` when it's ready to show.
-4. Replace `REPO` in `index.html`'s Open Graph tags; add a 1200×630 `og.jpg`.
-5. Fill in `specs/design.md` (copy of the design template) and open issues from the **Epic** and **Feature** templates.
-6. Push to `main`. The **Check and deploy** workflow publishes the page.
-7. The hub lists the game on its next hourly **Sync games** run (or run it by hand in the hub repo's Actions tab).
-
-## How the hub finds games
-
-The hub scans every **public, non-archived, non-template** DanDoesGamedev repo for a `ddgd.json` at the root.
-
-| `status` | On the hub |
-|---|---|
-| `live` | Card shown |
-| `wip` | Card shown, tagged *in development* |
-| `hidden` | Not shown |
-
-## `ddgd.json`
+### `ddgd.json`
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -59,7 +43,7 @@ The hub scans every **public, non-archived, non-template** DanDoesGamedev repo f
 | `order` | no | Lower numbers come first (default 100) |
 | `url` | no | Play link if not this repo's Pages URL (e.g. itch.io) |
 
-## Version badge
+### Version badge
 
 `index.html` loads `/ddgd-version.js` from the hub. It reads `title` and `version` from this game's `ddgd.json` and shows them in very small text at the bottom right. Bump `version` when you ship a notable update.
 
@@ -81,7 +65,7 @@ If it covers something of yours:
 | `scripts/validate-manifest.mjs` | Manifest check, run in CI |
 | `.github/workflows/deploy.yml` | Check on PRs; check and deploy on `main` |
 
-## Gameplay screenshots
+### Gameplay screenshots
 
 The hub carousel shows 2-3 gameplay frames per live game, crossfading while its card is focused. They are captured by the hub's **Capture gameplay shots** workflow from the deployed game, using the `shots` block in `ddgd.json`. It re-captures whenever this repo gets a new commit (about 10 minutes later, once Pages has deployed).
 
