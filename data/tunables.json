@@ -42,5 +42,20 @@
   "staminaMax": 100,
   "staminaDrainPerSec": 28,
   "staminaRegenPerSec": 16,
-  "staminaResumeAt": 30
+  "staminaResumeAt": 30,
+  "healthMax": 2,
+  "hitGraceSecs": 1.2,
+  "hitSlowSecs": 1.0,
+  "hitSlowMult": 0.45,
+  "devourSecs": 5,
+  "feedAttractRange": 8,
+  "feedReach": 0.6,
+  "bounceSpeed": 7,
+  "bounceSecs": 0.16,
+  "hazardNoise": 1.0,
+  "bloodDripSecs": 0.6,
+  "bloodSmellRange": 9,
+  "chatSecs": 7,
+  "ecgNormalSecs": 1.0,
+  "ecgWoundedSecs": 0.5
 }

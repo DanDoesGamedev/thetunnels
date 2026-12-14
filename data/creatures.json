@@ -20,11 +20,12 @@
   "name": "Hound",
   "speed": 2.0,
   "traits": [
-   "hearsNoise"
+   "hearsNoise",
+   "smellsBlood"
   ],
   "touch": "kill",
   "color": "#b0715a",
-  "rule": "Blind. Only moves while you move.",
+  "rule": "Blind. Only moves while you move. Smells blood.",
   "sound": {
    "voice": "growl",
    "pitch": 70
@@ -46,7 +47,8 @@
    "pitch": 900
   },
   "shape": "moth",
-  "erratic": 1.0
+  "erratic": 1.0,
+  "eats": false
  },
  {
   "id": "X",

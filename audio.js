@@ -93,6 +93,9 @@ export function monsterVoice(snd, dx, dist, range, alert = false) {
     env(g, t, .2, peak * .7, alert ? 1 : .7); n.start(t); n.stop(t + 1.4);
   }
 }
+export function beep(pitch = 880) { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = pitch; o.connect(g); g.connect(busSfx); env(g, t, .005, .07, .09); o.start(t); o.stop(t + .12); }
+export function hurt() { if (!ac) return; const t = ac.currentTime, n = noise(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 1.2; n.connect(f); f.connect(g); g.connect(busSfx); env(g, t, .01, .7, .35); n.start(t); n.stop(t + .5);
+  const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(110, t + .35); o.connect(og); og.connect(busSfx); env(og, t, .01, .3, .35); o.start(t); o.stop(t + .45); }
 export function ui() { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 220; o.connect(g); g.connect(busSfx); env(g, t, .01, .15, .15); o.start(t); o.stop(t + .2); }
 export function tickMusic(dt) {
   if (!ac || !music) return; musicT += dt;
