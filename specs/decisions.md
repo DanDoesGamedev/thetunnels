@@ -26,3 +26,4 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-14 | Version bumped to 1.1 (live) with phases 1-6 | Features since 1.0 | |
 | 2026-12-14 | Breathing = inhale/exhale cycles driven by one smoothed `panic` value (fear, sprint, exhaustion, wound, low air); same cycle drives the chest animation. Constants in tunables.json `breath` | Dan: breathing wasn't realistic or synced to panic. Still synthesised and unheard by me; tune by ear | |
 | 2026-12-14 | Damage border pulses on each ECG beep (tunables damageBorder*), plus a flash on each hit | Dan: pulsing red border when damaged | |
+| 2026-12-14 | Speed rule: sprint (5.27) beats every monster by a 10% margin; walking (3.4) beats most (only Clicker 3.6 and Dread 3.5 are faster); swimming beats amphibious monsters. Enforced by scripts/check-balance.mjs via `npm test` in CI | Dan: player always faster when sprinting, faster than most when walking | |
