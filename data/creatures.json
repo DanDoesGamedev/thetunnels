@@ -1,6 +1,62 @@
 [
-  { "id": "W", "name": "Weeper", "speed": 2.3, "traits": ["freezeWhenLit"], "touch": "kill", "color": "#9fb4d6", "rule": "Freezes when the torch is on it." },
-  { "id": "H", "name": "Hound", "speed": 3.0, "traits": ["hearsNoise"], "touch": "kill", "color": "#b0715a", "rule": "Blind. Only moves while you move." },
-  { "id": "M", "name": "Moth", "speed": 2.6, "traits": ["drawnToLight"], "touch": "drain", "color": "#d9d27a", "rule": "Comes for the torch light. Drains the battery." },
-  { "id": "X", "name": "Shade", "speed": 2.2, "traits": ["fleeWhenLit"], "touch": "kill", "color": "#7a4fa8", "rule": "Hunts in the dark. Backs away from light." }
+ {
+  "id": "W",
+  "name": "Weeper",
+  "speed": 2.3,
+  "traits": [
+   "freezeWhenLit"
+  ],
+  "touch": "kill",
+  "color": "#9fb4d6",
+  "rule": "Freezes when the torch is on it.",
+  "sound": {
+   "voice": "weep",
+   "pitch": 420
+  }
+ },
+ {
+  "id": "H",
+  "name": "Hound",
+  "speed": 3.0,
+  "traits": [
+   "hearsNoise"
+  ],
+  "touch": "kill",
+  "color": "#b0715a",
+  "rule": "Blind. Only moves while you move.",
+  "sound": {
+   "voice": "growl",
+   "pitch": 70
+  }
+ },
+ {
+  "id": "M",
+  "name": "Moth",
+  "speed": 2.6,
+  "traits": [
+   "drawnToLight"
+  ],
+  "touch": "drain",
+  "color": "#d9d27a",
+  "rule": "Comes for the torch light. Drains the battery.",
+  "sound": {
+   "voice": "flutter",
+   "pitch": 900
+  }
+ },
+ {
+  "id": "X",
+  "name": "Shade",
+  "speed": 2.2,
+  "traits": [
+   "fleeWhenLit"
+  ],
+  "touch": "kill",
+  "color": "#7a4fa8",
+  "rule": "Hunts in the dark. Backs away from light.",
+  "sound": {
+   "voice": "hiss",
+   "pitch": 3000
+  }
+ }
 ]
