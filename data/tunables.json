@@ -57,5 +57,11 @@
   "bloodSmellRange": 9,
   "chatSecs": 7,
   "ecgNormalSecs": 1.0,
-  "ecgWoundedSecs": 0.5
+  "ecgWoundedSecs": 0.5,
+  "o2Max": 100,
+  "o2DrainPerSec": 4.2,
+  "o2RefillPerSec": 55,
+  "swimMult": 0.72,
+  "layerSwitchCd": 1.2,
+  "layerFadeSecs": 0.9
 }
