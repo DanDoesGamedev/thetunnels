@@ -28,7 +28,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(e.code));
 canvas.addEventListener('mousemove', e => { mouse = [e.offsetX * devicePixelRatio, e.offsetY * devicePixelRatio]; mouseAt = now; });
 canvas.addEventListener('pointerdown', e => {
-  if (e.pointerType === 'mouse') return;
+  if (e.pointerType === 'mouse' || stick || state !== 'play') return; // one finger steers; extra touches are ignored
   stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 };
   canvas.setPointerCapture(e.pointerId);
 });
@@ -42,6 +42,9 @@ canvas.addEventListener('pointerup', endStick); canvas.addEventListener('pointer
 $('btnSprint').addEventListener('pointerdown', e => { e.preventDefault(); sprintHeld = true; });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('btnSprint').addEventListener(ev, () => { sprintHeld = false; });
 $('btnTorch').addEventListener('pointerdown', e => { e.preventDefault(); torchPressed = true; });
+$('btnPause').addEventListener('click', () => { if (state === 'play') setState('pause'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') setState('pause'); });
+addEventListener('blur', () => { sprintHeld = false; stick = null; keys.clear(); });
 
 // ---- bindings (remappable in #17) ----
 const BIND = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], torch: ['Space', 'KeyF'], sprint: ['ShiftLeft', 'ShiftRight'], pause: ['KeyP', 'Escape'] };
@@ -171,7 +174,7 @@ function emitNoise(x, y, loud) { // loud 0..~1 -> radius in tiles
 function say(t, s = T.bannerSecs) { banner = t; bannerT = s; }
 
 function setState(s) {
-  state = s;
+  state = s; document.body.classList.toggle('playing', s === 'play');
   const titles = { title: ['THE TUNNELS', 'Your torch is dying. Every creature has a rule. Learn it.', 'Play'],
     pause: ['Paused', '', 'Resume'], dead: ['You were taken', '', 'Try again'], win: ['You made it out', '', 'Play again'] };
   const o = $('overlay'); o.hidden = s === 'play';
@@ -581,6 +584,11 @@ function render() {
     ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
   }
   if (fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, fade)})`; ctx.fillRect(0, 0, W, H); }
+  if (stick) { // touch stick: ring where the thumb landed, knob follows
+    const d = devicePixelRatio, sx0 = stick.ox * d, sy0 = stick.oy * d, r = 50 * d;
+    ctx.strokeStyle = '#f5c54266'; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(sx0, sy0, r, 0, 6.2832); ctx.stroke();
+    ctx.fillStyle = '#f5c54299'; ctx.beginPath(); ctx.arc(sx0 + stick.x * r, sy0 + stick.y * r, 18 * d, 0, 6.2832); ctx.fill();
+  }
   // HUD
   const pad = 14 * devicePixelRatio, bw = 160 * devicePixelRatio, bh = 12 * devicePixelRatio;
   ctx.fillStyle = '#000a'; ctx.fillRect(W - bw - pad, pad, bw, bh);
