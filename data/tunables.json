@@ -26,5 +26,15 @@
   ],
   "musicLevel": 0.5,
   "breathBaseSecs": 3.2,
-  "breathMoveSecs": 1.5
+  "breathMoveSecs": 1.5,
+  "noiseRange": 8,
+  "stepNoise": 0.35,
+  "noiseEventSecs": 0.9,
+  "noiseDecayPerSec": 1.4,
+  "alertNoiseRange": 7,
+  "fearRange": 6,
+  "fearRisePerSec": 0.9,
+  "fearFallPerSec": 0.25,
+  "fearThreshold": 0.55,
+  "fearBreathBoost": 1.0
 }
