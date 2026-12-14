@@ -1,4 +1,5 @@
 // The Tunnels. Content in data/*.json (levels, creatures, diary); feel in data/tunables.json.
+import * as A from './audio.js';
 const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
 const fog = document.createElement('canvas'), fctx = fog.getContext('2d');
@@ -40,7 +41,7 @@ canvas.addEventListener('pointerup', endStick); canvas.addEventListener('pointer
 $('btnTorch').addEventListener('pointerdown', e => { e.preventDefault(); torchPressed = true; });
 
 // ---- state ----
-let now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
+let stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
 const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#'; };
 
 function load(n) {
@@ -59,7 +60,7 @@ function load(n) {
     if (!'#.'.includes(c) && c !== 'E') map[y][x] = '.';
   }));
   torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
-  face = 0; say(levels[n].name, 3);
+  face = 0; say(levels[n].name, 3); A.startMusic(levels[n].music, T);
 }
 function say(t, s = T.bannerSecs) { banner = t; bannerT = s; }
 
@@ -77,7 +78,17 @@ function setState(s) {
   }
 }
 let deathNote = '';
+const panel = $('settings'), mainUI = ['ovSub', 'btnPlay', 'btnSettings', 'help'];
+function showSettings(on) { panel.hidden = !on; mainUI.forEach(id => { $(id).style.display = on ? 'none' : ''; }); if (on) A.init(); }
+panel.querySelectorAll('[data-k]').forEach(el => {
+  const k = el.dataset.k, chk = el.type === 'checkbox';
+  chk ? (el.checked = A.settings[k]) : (el.value = A.settings[k]);
+  el.addEventListener('input', () => { A.settings[k] = chk ? el.checked : +el.value; A.saveSettings(); });
+});
+$('btnSettings').addEventListener('click', () => showSettings(true));
+$('btnBack').addEventListener('click', () => { showSettings(false); A.ui(); });
 $('btnPlay').addEventListener('click', () => {
+  A.init(); A.ui();
   if (state === 'pause') return setState('play');
   if (state === 'dead') { load(level); return setState('play'); } // retry the current corridor
   load(0); setState('play');
@@ -112,6 +123,9 @@ function update(dt) {
   const sp = T.playerSpeed * dt;
   move(p, ix * sp, iy * sp, T.playerRadius);
   noise = Math.hypot(ix, iy);
+  stepAcc += noise * sp; if (stepAcc > T.stepDistance) { stepAcc = 0; A.footstep('stone'); }
+  breathT -= dt; if (breathT <= 0) { A.breathe(noise); breathT = noise > .1 ? T.breathMoveSecs / 2 : T.breathBaseSecs / 2; }
+  A.tickMusic(dt);
   if (now - mouseAt < T.mouseAimTimeoutSecs && mouse) face = Math.atan2(mouse[1] - H / 2, mouse[0] - W / 2);
   else if (m > 0.1) face = Math.atan2(iy, ix);
 
@@ -129,6 +143,11 @@ function update(dt) {
     if (tr.includes('drawnToLight') && !beam) go = false;
     if (tr.includes('fleeWhenLit') && c.lit) dir = -1;
     if (go) move(c, dx / d * c.def.speed * dt * dir, dy / d * c.def.speed * dt * dir, 0.3);
+    const vt = voiceT.get(c) ?? { t: Math.random() * 3, near: false };
+    vt.t -= dt; const near = d < T.monsterVoiceRange && go;
+    if (near && !vt.near) { A.monsterVoice(c.def.sound, dx, d, T.monsterVoiceRange, true); vt.t = 4; }
+    else if (d < T.monsterVoiceRange && vt.t <= 0) { A.monsterVoice(c.def.sound, dx, d, T.monsterVoiceRange); vt.t = T.monsterIdleSecs[0] + Math.random() * (T.monsterIdleSecs[1] - T.monsterIdleSecs[0]); }
+    vt.near = near; voiceT.set(c, vt);
     if (d < T.creatureKillRadius) {
       if (c.def.touch === 'drain') { battery = Math.max(0, battery - 40); c.x = c.home[0]; c.y = c.home[1]; say('The moth drained your battery!', 2); }
       else { deathNote = `The ${c.def.name}. ${c.def.rule}`; return setState('dead'); }

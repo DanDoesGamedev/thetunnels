@@ -17,5 +17,14 @@
   "noiseThreshold": 0.1,
   "eyeRange": 6,
   "bannerSecs": 7,
-  "mouseAimTimeoutSecs": 3
+  "mouseAimTimeoutSecs": 3,
+  "stepDistance": 0.75,
+  "monsterVoiceRange": 9,
+  "monsterIdleSecs": [
+    4,
+    9
+  ],
+  "musicLevel": 0.5,
+  "breathBaseSecs": 3.2,
+  "breathMoveSecs": 1.5
 }

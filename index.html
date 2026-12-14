@@ -19,6 +19,12 @@
     #overlay[hidden] { display: none; }
     h1 { margin: 0; letter-spacing: .15em; color: #f5c542; font-size: clamp(28px, 8vw, 56px); }
     button { font: inherit; font-size: 20px; padding: 14px 32px; min-height: 48px; border: 2px solid #f5c542; background: #1a1608; color: #f5c542; border-radius: 8px; cursor: pointer; }
+    button.sec { font-size: 16px; padding: 10px 24px; opacity: .85; }
+    #settings { display: flex; flex-direction: column; gap: 12px; width: min(320px, 90vw); }
+    #settings[hidden] { display: none; }
+    #settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }
+    #settings input[type=range] { width: 160px; height: 32px; }
+    #settings .chk { justify-content: flex-start; }
     #ovSub { max-width: 32em; opacity: .85; margin: 0; }
     #help { max-width: 32em; font-size: 14px; opacity: .7; line-height: 1.5; }
     #btnTorch { position: fixed; right: 16px; bottom: 24px; width: 72px; height: 72px; padding: 0; border-radius: 50%; font-size: 14px; display: none; touch-action: none; }
@@ -36,6 +42,15 @@
     <h1 id="ovTitle">THE TUNNELS</h1>
     <p id="ovSub"></p>
     <button id="btnPlay">Play</button>
+    <button id="btnSettings" class="sec">Settings</button>
+    <div id="settings" hidden>
+      <label>Master <input type="range" min="0" max="1" step="0.05" data-k="master"></label>
+      <label>Music <input type="range" min="0" max="1" step="0.05" data-k="music"></label>
+      <label>Footsteps &amp; breath <input type="range" min="0" max="1" step="0.05" data-k="sfx"></label>
+      <label>Monsters <input type="range" min="0" max="1" step="0.05" data-k="monsters"></label>
+      <label class="chk"><input type="checkbox" data-k="mute"> Mute all</label>
+      <button id="btnBack" class="sec">Back</button>
+    </div>
     <p id="help">Move: WASD / arrows, or drag on touch. Aim: mouse (or move direction). Torch: Space / F, or the Torch button. Pause: P. Find diary pages to learn what hunts you.</p>
   </div>
   <script type="module" src="game.js"></script>
