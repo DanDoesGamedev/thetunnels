@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node scripts/check-balance.mjs"
+    "test": "node scripts/check-balance.mjs && node scripts/check-levels.mjs"
   }
 }
