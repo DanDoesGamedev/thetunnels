@@ -3,8 +3,8 @@ import * as A from './audio.js';
 const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
 const fog = document.createElement('canvas'), fctx = fog.getContext('2d');
-const [T, levels, creatureDefs, diary] = await Promise.all(
-  ['tunables', 'levels', 'creatures', 'diary'].map(n => fetch(`data/${n}.json`).then(r => r.json())));
+const [T, levels, creatureDefs, diary, floors] = await Promise.all(
+  ['tunables', 'levels', 'creatures', 'diary', 'floors'].map(n => fetch(`data/${n}.json`).then(r => r.json())));
 const defById = Object.fromEntries(creatureDefs.map(d => [d.id, d]));
 
 let W = 0, H = 0, scale = 1;
@@ -42,7 +42,7 @@ $('btnTorch').addEventListener('pointerdown', e => { e.preventDefault(); torchPr
 
 // ---- state ----
 const Q = new URLSearchParams(location.search); // dev flags: ?nofog ?level=N
-let stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
+let events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
 const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#'; };
 
 function load(n) {
@@ -58,9 +58,9 @@ function load(n) {
     else if (c === 'B') items.push({ kind: 'battery', x: cx, y: cy });
     else if (c === 'D') items.push({ kind: 'diary', x: cx, y: cy, text: lines[diaryIdx++ % Math.max(lines.length, 1)]?.text || '...' });
     else if (defById[c]) creatures.push({ def: defById[c], x: cx, y: cy, lit: false, home: [cx, cy] });
-    if (!'#.'.includes(c) && c !== 'E') map[y][x] = '.';
+    if (!'#.E'.includes(c) && !floors[c]) map[y][x] = '.';
   }));
-  torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
+  events = []; fear = 0; noiseLevel = 0; torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
   buildTexture(); face = 0; say(levels[n].name, 3); A.startMusic(levels[n].music, T);
 }
 const hash = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -78,6 +78,9 @@ function buildTexture() {
       t.fillStyle = i % 3 === 0 ? 'rgba(0,0,0,.25)' : i % 3 === 1 ? 'rgba(160,140,110,.28)' : 'rgba(70,55,40,.4)';
       t.beginPath(); t.ellipse(px + a * TS, py + b * TS, r * 1.4, r, a * 6, 0, 7); t.fill();
     }
+    const fl = floors[map[y][x]];
+    if (fl) { t.fillStyle = fl.color + 'cc'; t.beginPath(); t.ellipse(px + TS / 2, py + TS / 2, TS * .46, TS * .4, hash(x, y, 70) * 3, 0, 7); t.fill();
+      t.strokeStyle = 'rgba(255,255,255,.15)'; t.beginPath(); t.ellipse(px + TS / 2, py + TS / 2, TS * .3, TS * .22, 0, 0, 7); t.stroke(); }
     t.strokeStyle = 'rgba(0,0,0,.3)'; t.lineWidth = 1; t.beginPath();
     const cx = px + hash(x, y, 60) * TS, cy = py + hash(x, y, 61) * TS; t.moveTo(cx, cy); t.lineTo(cx + (hash(x, y, 62) - .5) * 18, cy + (hash(x, y, 63) - .5) * 18); t.stroke();
   }
@@ -96,6 +99,10 @@ function buildTexture() {
   for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) if (wall(x, y)) { // rock grain
     for (let i = 0; i < 4; i++) { t.fillStyle = 'rgba(255,255,255,.04)'; t.fillRect(x * TS + hash(x, y, i) * TS, y * TS + hash(x, y, i + 9) * TS, 6, 2); }
   }
+}
+function emitNoise(x, y, loud) { // loud 0..~1 -> radius in tiles
+  events.push({ x, y, r: loud * T.noiseRange, t: T.noiseEventSecs });
+  if (x === p.x && y === p.y) noiseLevel = Math.min(1, Math.max(noiseLevel, loud));
 }
 function say(t, s = T.bannerSecs) { banner = t; bannerT = s; }
 
@@ -155,11 +162,20 @@ function update(dt) {
   let iy = (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
   if (stick) { ix += stick.x; iy += stick.y; }
   const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
-  const sp = T.playerSpeed * dt;
+  const fch = map[Math.floor(p.y)][Math.floor(p.x)], fl = floors[fch];
+  const sp = T.playerSpeed * (fl?.speed ?? 1) * dt;
   move(p, ix * sp, iy * sp, T.playerRadius);
   noise = Math.hypot(ix, iy);
-  stepAcc += noise * sp; if (stepAcc > T.stepDistance) { stepAcc = 0; A.footstep('stone'); }
-  breathT -= dt; if (breathT <= 0) { A.breathe(noise); breathT = noise > .1 ? T.breathMoveSecs / 2 : T.breathBaseSecs / 2; }
+  stepAcc += noise * sp;
+  if (stepAcc > T.stepDistance) {
+    stepAcc = 0; let loud = T.stepNoise * (fl?.noise ?? 1);
+    if (fl?.snap) { loud = fl.snap * T.stepNoise; map[Math.floor(p.y)][Math.floor(p.x)] = '.'; buildTexture(); say('*SNAP*', 1); A.footstep('twig'); }
+    else A.footstep(fl?.sound || 'stone');
+    if (loud > 0) emitNoise(p.x, p.y, loud);
+  }
+  noiseLevel = Math.max(0, noiseLevel - T.noiseDecayPerSec * dt);
+  breathT -= dt; const bi = Math.min(1, Math.max(noise * .6, fear * T.fearBreathBoost));
+  if (breathT <= 0) { A.breathe(bi); breathT = (bi > .1 ? T.breathMoveSecs : T.breathBaseSecs) / 2 * (1 - fear * .5); }
   A.tickMusic(dt);
   if (now - mouseAt < T.mouseAimTimeoutSecs && mouse) face = Math.atan2(mouse[1] - H / 2, mouse[0] - W / 2);
   else if (m > 0.1) face = Math.atan2(iy, ix);
@@ -174,18 +190,26 @@ function update(dt) {
     const tr = c.def.traits;
     let go = d < T.creatureSense && d > 0.01, dir = 1;
     if (tr.includes('freezeWhenLit') && c.lit) go = false;
-    if (tr.includes('hearsNoise') && noise < T.noiseThreshold) go = false;
+    let tx = p.x, ty = p.y, td = d;
+    if (tr.includes('hearsNoise')) { // goes to the nearest audible noise event, else stays put
+      let best = null;
+      for (const e of events) { if (e.from === c) continue; const ed = Math.hypot(e.x - c.x, e.y - c.y); if (ed < e.r && (!best || ed < best.d)) best = { e, d: ed }; }
+      if (best) { c.target = [best.e.x, best.e.y]; }
+      if (c.target) { tx = c.target[0]; ty = c.target[1]; td = Math.hypot(tx - c.x, ty - c.y); if (td < .35) { c.target = null; go = false; } } else go = false;
+    }
+    if (tr.includes('knowsWhenScared') && fear < T.fearThreshold) go = false;
     if (tr.includes('drawnToLight') && !beam) go = false;
     if (tr.includes('fleeWhenLit') && c.lit) dir = -1;
     if (go) {
-      let vx = dx / d * dir, vy = dy / d * dir;
+      const ddx = tx - c.x, ddy = ty - c.y, dd = Math.hypot(ddx, ddy) || 1;
+      let vx = ddx / dd * dir, vy = ddy / dd * dir;
       if (c.def.erratic) { c.wob = (c.wob || 0) + dt * (3 + Math.random() * 6); const w = Math.sin(c.wob * 2.3) * c.def.erratic + (Math.random() - .5) * c.def.erratic; const nx = -vy, ny = vx; vx += nx * w * 1.4; vy += ny * w * 1.4; const m = Math.hypot(vx, vy) || 1; vx /= m; vy /= m; }
       c.ang = Math.atan2(vy, vx);
       move(c, vx * c.def.speed * dt, vy * c.def.speed * dt, 0.3);
     } else if (c.ang === undefined) c.ang = 0;
     const vt = voiceT.get(c) ?? { t: Math.random() * 3, near: false };
     vt.t -= dt; const near = d < T.monsterVoiceRange && go;
-    if (near && !vt.near) { A.monsterVoice(c.def.sound, dx, d, T.monsterVoiceRange, true); vt.t = 4; }
+    if (near && !vt.near) { A.monsterVoice(c.def.sound, dx, d, T.monsterVoiceRange, true); vt.t = 4; events.push({ x: c.x, y: c.y, r: T.alertNoiseRange, t: .5, from: c }); }
     else if (d < T.monsterVoiceRange && vt.t <= 0) { A.monsterVoice(c.def.sound, dx, d, T.monsterVoiceRange); vt.t = T.monsterIdleSecs[0] + Math.random() * (T.monsterIdleSecs[1] - T.monsterIdleSecs[0]); }
     vt.near = near; voiceT.set(c, vt);
     if (d < T.creatureKillRadius) {
@@ -193,6 +217,10 @@ function update(dt) {
       else { deathNote = `The ${c.def.name}. ${c.def.rule}`; return setState('dead'); }
     }
   }
+  let nearest = 99; for (const c of creatures) nearest = Math.min(nearest, Math.hypot(c.x - p.x, c.y - p.y));
+  const threat = Math.max(0, 1 - nearest / T.fearRange);
+  fear = threat > fear ? Math.min(1, fear + T.fearRisePerSec * dt * (.4 + threat)) : Math.max(0, fear - T.fearFallPerSec * dt);
+  events = events.filter(e => (e.t -= dt) > 0);
   items = items.filter(it => {
     if (Math.hypot(it.x - p.x, it.y - p.y) > 0.6) return true;
     if (it.kind === 'battery') { battery = Math.min(T.batteryMax, battery + T.batteryPickup); say('Battery +' + T.batteryPickup, 2); }
@@ -294,6 +322,10 @@ function render() {
   ctx.fillStyle = battery < 20 ? '#e05252' : T.accent; ctx.fillRect(W - bw - pad, pad, bw * battery / T.batteryMax, bh);
   ctx.fillStyle = '#e6e6e6'; ctx.font = `${12 * devicePixelRatio}px system-ui`; ctx.textAlign = 'right';
   ctx.fillText(torchOn ? 'TORCH ON' : 'TORCH OFF', W - pad, pad + bh + 14 * devicePixelRatio);
+  const meter = (label, v, y, col) => { ctx.fillStyle = '#000a'; ctx.fillRect(W - bw - pad, y, bw, bh); ctx.fillStyle = col; ctx.fillRect(W - bw - pad, y, bw * v, bh);
+    ctx.fillStyle = '#e6e6e6'; ctx.textAlign = 'right'; ctx.font = `${11 * devicePixelRatio}px system-ui`; ctx.fillText(label, W - pad, y + bh + 12 * devicePixelRatio); };
+  meter('NOISE', noiseLevel, pad + 50 * devicePixelRatio, '#7ab8ff');
+  meter('FEAR', fear, pad + 90 * devicePixelRatio, fear > T.fearThreshold ? '#ff5a5a' : '#c27aff');
   if (bannerT > 0) {
     ctx.textAlign = 'center'; ctx.font = `${16 * devicePixelRatio}px system-ui`;
     const words = banner.split(' '), lines = []; let cur = '';

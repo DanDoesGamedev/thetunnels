@@ -54,8 +54,8 @@ function ping(cfg) {
 // ---- player sounds ----
 export function footstep(floor = 'stone') {
   if (!ac) return; const t = ac.currentTime, n = noise(), f = ac.createBiquadFilter(), g = ac.createGain();
-  f.type = 'lowpass'; f.frequency.value = floor === 'water' ? 1200 : floor === 'twig' ? 3500 : 500;
-  n.connect(f); f.connect(g); g.connect(busSfx); env(g, t, 0.005, floor === 'twig' ? 0.6 : 0.35, 0.11);
+  f.type = floor === 'twig' ? 'highpass' : 'lowpass'; f.frequency.value = floor === 'water' ? 1400 : floor === 'twig' ? 1800 : floor === 'gravel' ? 2200 : 500;
+  n.connect(f); f.connect(g); g.connect(busSfx); env(g, t, 0.005, floor === 'twig' ? 0.8 : floor === 'gravel' ? 0.45 : 0.35, floor === 'twig' ? 0.2 : 0.11);
   n.start(t, Math.random()); n.stop(t + 0.2);
 }
 let breathState = 0;
