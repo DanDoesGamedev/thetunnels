@@ -16,7 +16,7 @@
  },
  {
   "level": 2,
-  "text": "Day 8. The pale moths love the torch. Turn it off when they are close, and let them drift.",
+  "text": "Day 8. The Mothrit never stop moving. They love the torch and the wall fires. Turn yours off when they close in, and let them drift.",
   "creature": "M"
  },
  {
@@ -93,6 +93,6 @@
  {
   "level": 6,
   "creature": "M",
-  "text": "Day 32. Moths. Turn the torch off. Let them pass, then go."
+  "text": "Day 32. Mothrit again. Torch off. Let them pass, then go."
  }
 ]

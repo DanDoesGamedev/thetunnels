@@ -1,0 +1,7 @@
+{
+ "torch": {
+  "name": "wall torch",
+  "color": "#6a4a24",
+  "rule": "A dim fire on the wall. Mothrit are drawn to it."
+ }
+}

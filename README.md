@@ -8,7 +8,7 @@ A torch with a dying battery. Every creature is a puzzle with one or two rules. 
 |---|---|
 | Weeper | Freezes when the torch is on it |
 | Hound | Blind; follows noise; smells blood |
-| Moth | Drawn to the torch light; drains battery |
+| Mothrit | Never stops; bounces off walls; drawn to torch light and wall fires; drains battery |
 | Shade | Hunts in the dark; backs away from light |
 | Wick | Drains your torch when close |
 | Clicker | Blind and fast; hears far |

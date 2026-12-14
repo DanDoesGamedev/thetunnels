@@ -36,14 +36,15 @@
  },
  {
   "id": "M",
-  "name": "Moth",
+  "name": "Mothrit",
   "speed": 2.9,
   "traits": [
-   "drawnToLight"
+   "drawnToLight",
+   "bounces"
   ],
   "touch": "drain",
   "color": "#d9d27a",
-  "rule": "Comes for the torch light. Drains the battery.",
+  "rule": "Never stops. Flits toward your torch, or toward wall fires. Drains the battery.",
   "sound": {
    "voice": "flutter",
    "pitch": 900
@@ -51,7 +52,9 @@
   "shape": "moth",
   "erratic": 1.0,
   "eats": false,
-  "lore": "Pale and jittery. It loves the torch light."
+  "lore": "A restless pale thing that bounces off the walls and loves the light.",
+  "lightRange": 14,
+  "orbit": 2.2
  },
  {
   "id": "X",
