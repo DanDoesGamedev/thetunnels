@@ -7,11 +7,18 @@ A torch with a dying battery. Every creature is a puzzle with one or two rules. 
 | Creature | Rule |
 |---|---|
 | Weeper | Freezes when the torch is on it |
-| Hound | Blind; only moves while you move |
+| Hound | Blind; follows noise; smells blood |
 | Moth | Drawn to the torch light; drains battery |
 | Shade | Hunts in the dark; backs away from light |
+| Wick | Drains your torch when close |
+| Clicker | Blind and fast; hears far |
+| Gloom | Dims your torch |
+| Serpent | Many segments, roams randomly |
+| Dread | Only finds you when you are scared |
+| Patience | Arrives as time passes |
+| Bloodgill | Amphibious; hunts the bleeding |
 
-Controls: WASD/arrows (or drag on touch) to move, mouse to aim, Space/F or Torch button to toggle the light, P to pause.
+Controls (remappable in Settings): WASD/arrows (or drag on touch), mouse aim, Shift/Run to sprint, Space/F or Torch button for the light, P to pause. Meters: battery, noise, fear, stamina, health (ECG), air underwater. Pause menu has a monster and environment library.
 
 Content lives in `data/*.json` (levels, creatures, diary, tunables).
 

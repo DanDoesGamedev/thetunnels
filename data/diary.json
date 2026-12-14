@@ -53,5 +53,46 @@
   "level": 3,
   "creature": "T",
   "text": "Day 17. I stayed too long. It arrives if you dawdle. Keep moving."
+ },
+ {
+  "level": 4,
+  "text": "Day 20. Every corridor looks the same. I scratched marks in the wall. Something rubbed them out."
+ },
+ {
+  "level": 4,
+  "creature": "W",
+  "text": "Day 21. If it follows, keep the light on it and walk backwards. It cannot move while seen."
+ },
+ {
+  "level": 4,
+  "text": "Day 22. Dead ends everywhere. Count your turns, trust the batteries."
+ },
+ {
+  "level": 5,
+  "creature": "L",
+  "text": "Day 24. I crossed under the rock, but I was bleeding. The gilled thing smelled me from the far end."
+ },
+ {
+  "level": 5,
+  "text": "Day 25. Air pockets under the water. Hold on to them. The surface is further than it looks."
+ },
+ {
+  "level": 5,
+  "creature": "Z",
+  "text": "Day 26. The long one follows its own path. Watch where its head points, not where it has been."
+ },
+ {
+  "level": 6,
+  "text": "Day 30. The deep hollow. I can hear all of them from here."
+ },
+ {
+  "level": 6,
+  "creature": "X",
+  "text": "Day 31. The dark ones hate the light. But the light does not last."
+ },
+ {
+  "level": 6,
+  "creature": "M",
+  "text": "Day 32. Moths. Turn the torch off. Let them pass, then go."
  }
 ]

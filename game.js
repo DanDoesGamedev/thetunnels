@@ -53,7 +53,7 @@ const lib = Object.assign({ seen: {}, read: {}, env: {} }, JSON.parse(localStora
 const saveLib = () => localStorage.setItem('tunnels.library', JSON.stringify(lib));
 // ---- state ----
 const Q = new URLSearchParams(location.search); // dev flags: ?nofog ?level=N
-let lastSight = -99, startPos = [1.5, 1.5], levelTime = 0, torchDim = 0, hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
+let layer = 'surf', layers = {}, o2 = 100, switchCd = 0, fade = 0, lastSight = -99, startPos = [1.5, 1.5], levelTime = 0, torchDim = 0, hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
 const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#' || hazards[c]?.kind === 'wall'; };
 
 function mkCreature(def, x, y) {
@@ -78,6 +78,12 @@ function load(n) {
     if (!'#.E'.includes(c) && !floors[c] && !hazards[c]) map[y][x] = '.';
   }));
   events = []; remains = []; blood = []; hp = T.healthMax; graceT = 0; slowT = 0; kb = null; lost = null; if (n > 0) chatSay('You patch yourself up.'); stamina = T.staminaMax; tired = false; fear = 0; noiseLevel = 0; torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
+  layer = 'surf'; layers = { surf: null, under: null }; o2 = T.o2Max; switchCd = 0; fade = 0;
+  if (levels[n].under) {
+    const um = levels[n].under.map(r => [...r]), uc = [];
+    um.forEach((row, y) => row.forEach((ch, x) => { if (defById[ch]) { uc.push(mkCreature(defById[ch], x + .5, y + .5)); um[y][x] = '.'; } }));
+    layers.under = { map: um, creatures: uc, items: [] };
+  }
   buildTexture(); face = 0; say(levels[n].name, 3); A.startMusic(levels[n].music, T);
 }
 const hash = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -87,12 +93,12 @@ function buildTexture() {
   const t = tex.getContext('2d'), wall = (x, y) => map[y]?.[x] === '#' || map[y]?.[x] === undefined;
   for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
     const px = x * TS, py = y * TS;
-    if (wall(x, y)) { t.fillStyle = '#17151a'; t.fillRect(px, py, TS, TS); continue; }
-    const exit = map[y][x] === 'E', v = hash(x, y);
+    if (wall(x, y)) { t.fillStyle = layer === 'under' ? '#0b1820' : '#17151a'; t.fillRect(px, py, TS, TS); continue; }
+    const exit = map[y][x] === 'E', v = hash(x, y), U = layer === 'under';
     t.fillStyle = exit ? '#3a6b44' : `hsl(28 ${10 + v * 8}% ${22 + v * 7}%)`; t.fillRect(px, py, TS, TS);
     for (let i = 0; i < 9; i++) { // pebbles, cracks, stains
       const a = hash(x, y, i + 1), b = hash(x, y, i + 20), r = 1 + hash(x, y, i + 40) * 3;
-      t.fillStyle = i % 3 === 0 ? 'rgba(0,0,0,.25)' : i % 3 === 1 ? 'rgba(160,140,110,.28)' : 'rgba(70,55,40,.4)';
+      t.fillStyle = U ? (i % 2 ? 'rgba(150,210,255,.12)' : 'rgba(0,0,0,.25)') : i % 3 === 0 ? 'rgba(0,0,0,.25)' : i % 3 === 1 ? 'rgba(160,140,110,.28)' : 'rgba(70,55,40,.4)';
       t.beginPath(); t.ellipse(px + a * TS, py + b * TS, r * 1.4, r, a * 6, 0, 7); t.fill();
     }
     const hz = hazards[map[y][x]];
@@ -128,6 +134,11 @@ function buildTexture() {
   for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) if (wall(x, y)) { // rock grain
     for (let i = 0; i < 4; i++) { t.fillStyle = 'rgba(255,255,255,.04)'; t.fillRect(x * TS + hash(x, y, i) * TS, y * TS + hash(x, y, i + 9) * TS, 6, 2); }
   }
+}
+function switchLayer(to) {
+  layers[layer] = { map, creatures, items }; layer = to; ({ map, creatures, items } = layers[to]);
+  buildTexture(); fade = 1; switchCd = T.layerSwitchCd; events = [];
+  chatSay(to === 'under' ? 'Taking a deep breath...' : 'Gasp! Air!');
 }
 function chatSay(t) { chat.push({ t, age: 0 }); if (chat.length > 5) chat.shift(); }
 function hurt(kind, src) { // kind: 'creature' | 'env'
@@ -272,16 +283,25 @@ function update(dt) {
   if (stick) { ix += stick.x; iy += stick.y; }
   const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
   const fch = map[Math.floor(p.y)][Math.floor(p.x)], fl = floors[fch];
-  const wantSprint = (down('sprint') || sprintHeld) && (ix || iy);
+  const swimming = layer === 'under';
+  const wantSprint = !swimming && (down('sprint') || sprintHeld) && (ix || iy);
   if (tired && stamina >= T.staminaResumeAt) tired = false;
   const sprinting = wantSprint && !tired && stamina > 0;
   if (sprinting) { stamina = Math.max(0, stamina - T.staminaDrainPerSec * dt); if (stamina <= 0) tired = true; }
   else stamina = Math.min(T.staminaMax, stamina + T.staminaRegenPerSec * (m > .1 ? .6 : 1.6) * dt);
   if (graceT > 0) graceT -= dt;
   let slow = 1; if (slowT > 0) { slowT -= dt; slow = T.hitSlowMult; }
-  const sp = T.playerSpeed * (fl?.speed ?? 1) * (sprinting ? T.sprintMult : 1) * slow * dt;
+  const sp = T.playerSpeed * (fl?.speed ?? 1) * (sprinting ? T.sprintMult : 1) * (swimming ? T.swimMult : 1) * slow * dt;
   move(p, ix * sp, iy * sp, T.playerRadius);
   if (kb) { move(p, kb.vx * dt, kb.vy * dt, T.playerRadius); if ((kb.t -= dt) <= 0) kb = null; }
+  if (switchCd > 0) switchCd -= dt; if (fade > 0) fade -= dt / T.layerFadeSecs;
+  const here = map[Math.floor(p.y)][Math.floor(p.x)];
+  if (!swimming && floors[here]?.deep && switchCd <= 0) { switchLayer('under'); return; }
+  if (swimming) {
+    if (here === 'x' && switchCd <= 0) { switchLayer('surf'); return; }
+    o2 = Math.max(0, Math.min(T.o2Max, o2 + (here === 'o' ? T.o2RefillPerSec : -T.o2DrainPerSec) * dt));
+    if (o2 <= 0) { deathNote = 'You drowned.'; return setState('dead'); }
+  } else o2 = Math.min(T.o2Max, o2 + T.o2RefillPerSec * dt);
   const hz = hazardAt(); if (hz && !kb && hurt('env', hz)) return;
   if (hp < T.healthMax) { bloodT -= dt; if (bloodT <= 0) { blood.push({ x: p.x + (Math.random() - .5) * .2, y: p.y + (Math.random() - .5) * .2, r: .04 + Math.random() * .05 }); if (blood.length > 120) blood.shift(); bloodT = T.bloodDripSecs; } }
   // ECG: sample a trace at 90Hz; beep on each R-spike
@@ -294,10 +314,11 @@ function update(dt) {
   noise = Math.hypot(ix, iy);
   stepAcc += noise * sp;
   if (stepAcc > T.stepDistance) {
-    stepAcc = 0; let loud = T.stepNoise * (fl?.noise ?? 1) * (sprinting ? T.sprintNoiseMult : 1);
+    stepAcc = 0; if (swimming) { /* silent swimming */ } else { let loud = T.stepNoise * (fl?.noise ?? 1) * (sprinting ? T.sprintNoiseMult : 1);
     if (fl?.snap) { loud = fl.snap * T.stepNoise; map[Math.floor(p.y)][Math.floor(p.x)] = '.'; buildTexture(); say('*SNAP*', 1); A.footstep('twig'); }
     else A.footstep(fl?.sound || 'stone');
     if (loud > 0) emitNoise(p.x, p.y, loud);
+    }
   }
   noiseLevel = Math.max(0, noiseLevel - T.noiseDecayPerSec * dt);
   breathT -= dt; const bi = Math.min(1, Math.max(noise * .6, fear * T.fearBreathBoost, sprinting ? 1 : 0, tired ? .8 : 0));
@@ -311,7 +332,7 @@ function update(dt) {
   const beam = torchOn && battery > 0;
 
   levelTime += dt;
-  for (const tm of levels[level].timed || []) if (levelTime > tm.after && !tm.done) { tm.done = true; creatures.push(mkCreature(defById[tm.id], startPos[0], startPos[1])); chatSay('Something is following me...'); say('You hear a slow tick behind you.', 3); }
+  for (const tm of levels[level].timed || []) if (levelTime > tm.after && !tm.done) { tm.done = true; (layer === 'surf' ? creatures : layers.surf.creatures).push(mkCreature(defById[tm.id], startPos[0], startPos[1])); chatSay('Something is following me...'); say('You hear a slow tick behind you.', 3); }
   torchDim = 0;
   for (const c of creatures) { if (c.def.dim) { const dd = Math.hypot(c.x - p.x, c.y - p.y); torchDim = Math.max(torchDim, Math.max(0, 1 - dd / c.def.range) * c.def.dim); } }
   for (const c of creatures) {
@@ -508,6 +529,8 @@ function render() {
       ctx.fillRect(ex - r * 3, ey - r, r * 2, r * 2); ctx.fillRect(ex + r, ey - r, r * 2, r * 2); ctx.globalAlpha = 1;
     }
   }
+  if (layer === 'under') { ctx.fillStyle = 'rgba(20,90,140,.16)'; ctx.fillRect(0, 0, W, H); }
+  if (fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, fade)})`; ctx.fillRect(0, 0, W, H); }
   // HUD
   const pad = 14 * devicePixelRatio, bw = 160 * devicePixelRatio, bh = 12 * devicePixelRatio;
   ctx.fillStyle = '#000a'; ctx.fillRect(W - bw - pad, pad, bw, bh);
@@ -527,6 +550,7 @@ function render() {
     chat.forEach((c, i) => { ctx.globalAlpha = Math.min(1, (T.chatSecs - c.age) / 1.5); ctx.fillStyle = '#000b'; const ty = ey + eh + (22 + i * 20) * devicePixelRatio, tw = ctx.measureText('You: ' + c.t).width + 12 * devicePixelRatio; ctx.fillRect(hx, ty - 14 * devicePixelRatio, tw, 18 * devicePixelRatio); ctx.fillStyle = '#ffd7a8'; ctx.fillText('You: ' + c.t, hx + 6 * devicePixelRatio, ty); });
     ctx.globalAlpha = 1;
   }
+  if (layer === 'under') meter('AIR', o2 / T.o2Max, pad + 170 * devicePixelRatio, o2 < 25 ? '#ff6a6a' : '#6ad4ff');
   meter('STAMINA', stamina / T.staminaMax, pad + 130 * devicePixelRatio, tired ? '#c0623a' : '#6fd36f');
   meter('NOISE', noiseLevel, pad + 50 * devicePixelRatio, '#7ab8ff');
   meter('FEAR', fear, pad + 90 * devicePixelRatio, fear > T.fearThreshold ? '#ff5a5a' : '#c27aff');
@@ -549,4 +573,4 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 setState('title'); load(0); requestAnimationFrame(frame);
-window.__tunnels = { get hp() { return hp; }, get remains() { return remains; }, get chat() { return chat; }, get p() { return p; }, get creatures() { return creatures; }, get state() { return state; }, get level() { return level; } };
+window.__tunnels = { get layer() { return layer; }, get o2() { return o2; }, get hp() { return hp; }, get remains() { return remains; }, get chat() { return chat; }, get p() { return p; }, get creatures() { return creatures; }, get state() { return state; }, get level() { return level; } };

@@ -23,5 +23,14 @@
   "sound": "gravel",
   "color": "#6b6a66",
   "rule": "Crunches underfoot."
+ },
+ "w": {
+  "name": "deep water",
+  "noise": 0,
+  "speed": 1,
+  "sound": "water",
+  "color": "#12324a",
+  "deep": true,
+  "rule": "Step in to dive and swim below. Watch your air."
  }
 }
