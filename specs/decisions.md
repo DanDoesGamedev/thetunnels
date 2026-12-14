@@ -11,3 +11,5 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-14 | Shipped MVP as v1.0 `live`: 3 hand-made corridors, 4 creatures, diary, battery. Sprint/push/throw (#3), noise trails (#4), procedural corridors (#5), creature combos (#2) stay open | One issue = one thing | |
 | 2026-12-14 | Audio is synthesised with WebAudio (audio.js), no files; creature voices are `sound.voice` rows, music is `levels[].music`; settings in localStorage `tunnels.settings` | No downloadable assets from this environment; recorded audio tracked in #14 | |
 | 2026-12-14 | Audio can't be heard in headless tests, so it was checked for errors only, not by ear | Needs Dan's ears for balance | |
+| 2026-12-14 | Creature look is a `shape` row in creatures.json mapped to a canvas draw function; cave textures are pre-rendered per level with a seeded hash (no image files) | Distinct silhouettes in the dark, zero assets | |
+| 2026-12-14 | Added dev flags `?nofog` and `?level=N` | Lets us screenshot and test levels | |

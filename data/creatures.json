@@ -12,12 +12,13 @@
   "sound": {
    "voice": "weep",
    "pitch": 420
-  }
+  },
+  "shape": "weeper"
  },
  {
   "id": "H",
   "name": "Hound",
-  "speed": 3.0,
+  "speed": 2.0,
   "traits": [
    "hearsNoise"
   ],
@@ -27,7 +28,8 @@
   "sound": {
    "voice": "growl",
    "pitch": 70
-  }
+  },
+  "shape": "hound"
  },
  {
   "id": "M",
@@ -42,7 +44,9 @@
   "sound": {
    "voice": "flutter",
    "pitch": 900
-  }
+  },
+  "shape": "moth",
+  "erratic": 1.0
  },
  {
   "id": "X",
@@ -57,6 +61,7 @@
   "sound": {
    "voice": "hiss",
    "pitch": 3000
-  }
+  },
+  "shape": "shade"
  }
 ]

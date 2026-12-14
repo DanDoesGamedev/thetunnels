@@ -41,6 +41,7 @@ canvas.addEventListener('pointerup', endStick); canvas.addEventListener('pointer
 $('btnTorch').addEventListener('pointerdown', e => { e.preventDefault(); torchPressed = true; });
 
 // ---- state ----
+const Q = new URLSearchParams(location.search); // dev flags: ?nofog ?level=N
 let stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
 const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#'; };
 
@@ -60,7 +61,41 @@ function load(n) {
     if (!'#.'.includes(c) && c !== 'E') map[y][x] = '.';
   }));
   torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
-  face = 0; say(levels[n].name, 3); A.startMusic(levels[n].music, T);
+  buildTexture(); face = 0; say(levels[n].name, 3); A.startMusic(levels[n].music, T);
+}
+const hash = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+let tex = null; const TS = 32;
+function buildTexture() {
+  tex = document.createElement('canvas'); tex.width = map[0].length * TS; tex.height = map.length * TS;
+  const t = tex.getContext('2d'), wall = (x, y) => map[y]?.[x] === '#' || map[y]?.[x] === undefined;
+  for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
+    const px = x * TS, py = y * TS;
+    if (wall(x, y)) { t.fillStyle = '#17151a'; t.fillRect(px, py, TS, TS); continue; }
+    const exit = map[y][x] === 'E', v = hash(x, y);
+    t.fillStyle = exit ? '#3a6b44' : `hsl(28 ${10 + v * 8}% ${22 + v * 7}%)`; t.fillRect(px, py, TS, TS);
+    for (let i = 0; i < 9; i++) { // pebbles, cracks, stains
+      const a = hash(x, y, i + 1), b = hash(x, y, i + 20), r = 1 + hash(x, y, i + 40) * 3;
+      t.fillStyle = i % 3 === 0 ? 'rgba(0,0,0,.25)' : i % 3 === 1 ? 'rgba(160,140,110,.28)' : 'rgba(70,55,40,.4)';
+      t.beginPath(); t.ellipse(px + a * TS, py + b * TS, r * 1.4, r, a * 6, 0, 7); t.fill();
+    }
+    t.strokeStyle = 'rgba(0,0,0,.3)'; t.lineWidth = 1; t.beginPath();
+    const cx = px + hash(x, y, 60) * TS, cy = py + hash(x, y, 61) * TS; t.moveTo(cx, cy); t.lineTo(cx + (hash(x, y, 62) - .5) * 18, cy + (hash(x, y, 63) - .5) * 18); t.stroke();
+  }
+  // rock edges: lumpy blobs bleeding from wall tiles into neighbouring floor
+  for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
+    if (!wall(x, y)) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (wall(x + dx, y + dy)) continue;
+      for (let i = 0; i < 6; i++) {
+        const along = hash(x, y, i + dx * 7 + dy * 13) , r = 4 + hash(x, y, i + 90 + dx) * 8;
+        const px = (x + .5 + dx * .5) * TS + (dy ? (along - .5) * TS : 0) - dx * r * .3, py = (y + .5 + dy * .5) * TS + (dx ? (along - .5) * TS : 0) - dy * r * .3;
+        t.fillStyle = i % 2 ? '#2b2830' : '#38343d'; t.beginPath(); t.arc(px, py, r, 0, 7); t.fill();
+      }
+    }
+  }
+  for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) if (wall(x, y)) { // rock grain
+    for (let i = 0; i < 4; i++) { t.fillStyle = 'rgba(255,255,255,.04)'; t.fillRect(x * TS + hash(x, y, i) * TS, y * TS + hash(x, y, i + 9) * TS, 6, 2); }
+  }
 }
 function say(t, s = T.bannerSecs) { banner = t; bannerT = s; }
 
@@ -91,7 +126,7 @@ $('btnPlay').addEventListener('click', () => {
   A.init(); A.ui();
   if (state === 'pause') return setState('play');
   if (state === 'dead') { load(level); return setState('play'); } // retry the current corridor
-  load(0); setState('play');
+  load(+Q.get('level') || 0); setState('play');
 });
 
 // ---- simulation ----
@@ -142,7 +177,12 @@ function update(dt) {
     if (tr.includes('hearsNoise') && noise < T.noiseThreshold) go = false;
     if (tr.includes('drawnToLight') && !beam) go = false;
     if (tr.includes('fleeWhenLit') && c.lit) dir = -1;
-    if (go) move(c, dx / d * c.def.speed * dt * dir, dy / d * c.def.speed * dt * dir, 0.3);
+    if (go) {
+      let vx = dx / d * dir, vy = dy / d * dir;
+      if (c.def.erratic) { c.wob = (c.wob || 0) + dt * (3 + Math.random() * 6); const w = Math.sin(c.wob * 2.3) * c.def.erratic + (Math.random() - .5) * c.def.erratic; const nx = -vy, ny = vx; vx += nx * w * 1.4; vy += ny * w * 1.4; const m = Math.hypot(vx, vy) || 1; vx /= m; vy /= m; }
+      c.ang = Math.atan2(vy, vx);
+      move(c, vx * c.def.speed * dt, vy * c.def.speed * dt, 0.3);
+    } else if (c.ang === undefined) c.ang = 0;
     const vt = voiceT.get(c) ?? { t: Math.random() * 3, near: false };
     vt.t -= dt; const near = d < T.monsterVoiceRange && go;
     if (near && !vt.near) { A.monsterVoice(c.def.sound, dx, d, T.monsterVoiceRange, true); vt.t = 4; }
@@ -166,25 +206,55 @@ function update(dt) {
 }
 
 // ---- render ----
+const SHAPES = {
+  weeper(c, s) { // tall hunched figure, drooping arms, face in hands
+    ctx.beginPath(); ctx.ellipse(0, 0, s * .2, s * .32, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -s * .3, s * .12, 0, 7); ctx.fill();
+    ctx.lineWidth = s * .06; ctx.strokeStyle = c.def.color; ctx.beginPath();
+    ctx.moveTo(-s * .18, -s * .15); ctx.quadraticCurveTo(-s * .38, s * .1, -s * .3, s * .38);
+    ctx.moveTo(s * .18, -s * .15); ctx.quadraticCurveTo(s * .38, s * .1, s * .3, s * .38); ctx.stroke();
+  },
+  hound(c, s) { // long low body, snout toward heading, four legs
+    ctx.rotate(c.ang); ctx.beginPath(); ctx.ellipse(0, 0, s * .36, s * .16, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(s * .3, -s * .1); ctx.lineTo(s * .55, 0); ctx.lineTo(s * .3, s * .1); ctx.fill();
+    for (const [lx, ly] of [[.2, -.2], [.2, .2], [-.2, -.2], [-.2, .2]]) { ctx.beginPath(); ctx.arc(s * lx, s * ly, s * .06, 0, 7); ctx.fill(); }
+  },
+  moth(c, s) { // two flapping wings
+    const f = Math.sin(now * 30) * .5 + .5, w = s * (.14 + .22 * f);
+    ctx.rotate(c.ang); ctx.beginPath(); ctx.ellipse(0, 0, s * .1, s * .06, 0, 0, 7); ctx.fill();
+    ctx.globalAlpha *= .7; ctx.beginPath(); ctx.ellipse(-s * .02, -w * .8, s * .2, w, -.4, 0, 7); ctx.ellipse(-s * .02, w * .8, s * .2, w, .4, 0, 7); ctx.fill();
+  },
+  shade(c, s) { // ragged cloud with trailing tendrils
+    ctx.beginPath();
+    for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.283, r = s * (.26 + .1 * Math.sin(a * 5 + now * 3) + .04 * Math.sin(now * 9 + i)); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.fill(); ctx.strokeStyle = c.def.color; ctx.lineWidth = s * .04;
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, s * .15); ctx.quadraticCurveTo(Math.sin(now * 2 + i) * s * .2, s * .4, (i - 1.5) * s * .15, s * .55); ctx.stroke(); }
+  }
+};
+function drawCreature(c, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.fillStyle = c.def.color; ctx.globalAlpha = c.lit ? 1 : .85;
+  (SHAPES[c.def.shape] || SHAPES.shade)(c, s); ctx.restore();
+}
+function drawPlayer(x, y, s) {
+  const br = Math.sin(now * (noise > .1 ? 9 : 2.4)), bob = noise > .1 ? Math.abs(Math.sin(now * 9)) * s * .03 : 0;
+  ctx.save(); ctx.translate(x, y - bob); ctx.rotate(face);
+  ctx.fillStyle = '#d8d2c4'; ctx.beginPath(); ctx.ellipse(0, 0, s * (.22 + br * .015), s * (.27 + br * .02), 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e9c9a0'; ctx.beginPath(); ctx.arc(s * .04, 0, s * .12, 0, 7); ctx.fill();
+  ctx.fillStyle = '#f5c542'; ctx.fillRect(s * .16, s * .1, s * .22, s * .07); // torch in hand
+  ctx.restore();
+}
 function render() {
   ctx.fillStyle = T.background; ctx.fillRect(0, 0, W, H);
   if (!map) return;
   const s = scale, ox = W / 2 - p.x * s, oy = H / 2 - p.y * s;
   const sx = x => x * s + ox, sy = y => y * s + oy;
-  for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
-    const c = map[y][x];
-    ctx.fillStyle = c === '#' ? '#6a7388' : c === 'E' ? '#3f9a52' : (x + y) % 2 ? '#3c4356' : '#444c60';
-    ctx.fillRect(sx(x), sy(y), s + 1, s + 1);
-  }
+  ctx.drawImage(tex, sx(0), sy(0), map[0].length * s, map.length * s);
   for (const it of items) {
     ctx.fillStyle = it.kind === 'battery' ? '#5be37a' : '#e8d9a8';
     const r = s * .18; ctx.fillRect(sx(it.x) - r, sy(it.y) - r, r * 2, r * 2);
   }
-  for (const c of creatures) {
-    ctx.fillStyle = c.def.color; ctx.globalAlpha = c.lit ? 1 : .8;
-    ctx.beginPath(); ctx.arc(sx(c.x), sy(c.y), s * .3, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
-  }
-  ctx.fillStyle = '#f2f2f2'; ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), s * .26, 0, 7); ctx.fill();
+  for (const c of creatures) drawCreature(c, sx(c.x), sy(c.y), s);
+  drawPlayer(sx(p.x), sy(p.y), s);
 
   // fog: darken everything, then cut out ambient glow + raycast torch cone
   fctx.globalCompositeOperation = 'source-over'; fctx.clearRect(0, 0, W, H);
@@ -208,7 +278,7 @@ function render() {
     }
     fctx.closePath(); fctx.fill();
   }
-  ctx.drawImage(fog, 0, 0);
+  if (!Q.has('nofog')) ctx.drawImage(fog, 0, 0);
   // eyes in the dark
   for (const c of creatures) {
     const d = Math.hypot(c.x - p.x, c.y - p.y);
@@ -243,4 +313,4 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 setState('title'); load(0); requestAnimationFrame(frame);
-window.__tunnels = { get state() { return state; }, get level() { return level; } };
+window.__tunnels = { get p() { return p; }, get creatures() { return creatures; }, get state() { return state; }, get level() { return level; } };
