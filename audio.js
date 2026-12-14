@@ -88,6 +88,18 @@ export function monsterVoice(snd, dx, dist, range, alert = false) {
     f.type = 'bandpass'; f.frequency.value = P; f.Q.value = 2; am.frequency.value = 28; ag.gain.value = .5; am.connect(ag.gain);
     const m = ac.createGain(); m.gain.value = .5; n.connect(f); f.connect(m); ag.connect(m.gain); m.connect(g); env(g, t, .05, peak * .9, .6);
     n.start(t); am.start(t); n.stop(t + .8); am.stop(t + .8);
+  } else if (snd.voice === 'click') {
+    for (let i = 0; i < 5; i++) { const tt = t + i * .09, n = noise(), f = ac.createBiquadFilter(), cg = ac.createGain(); f.type = 'bandpass'; f.frequency.value = P; f.Q.value = 6; n.connect(f); f.connect(cg); cg.connect(p); env(cg, tt, .002, peak * 1.2, .04); n.start(tt); n.stop(tt + .08); }
+  } else if (snd.voice === 'drone') {
+    const o = ac.createOscillator(), o2 = ac.createOscillator(); o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.value = P; o2.frequency.value = P * 1.01; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 180; o.connect(f); o2.connect(f); f.connect(g); env(g, t, .6, peak * 1.2, 1.8); o.start(t); o2.start(t); o.stop(t + 2.6); o2.stop(t + 2.6);
+  } else if (snd.voice === 'rattle') {
+    const n = noise(), f = ac.createBiquadFilter(), am = ac.createOscillator(), ag = ac.createGain(), m = ac.createGain(); f.type = 'bandpass'; f.frequency.value = P * 6; f.Q.value = 3; am.frequency.value = 35; ag.gain.value = .5; m.gain.value = .5; am.connect(ag); ag.connect(m.gain); n.connect(f); f.connect(m); m.connect(g); env(g, t, .05, peak * .8, .9); n.start(t); am.start(t); n.stop(t + 1.1); am.stop(t + 1.1);
+  } else if (snd.voice === 'whisper') {
+    const n = noise(), f = ac.createBiquadFilter(), lf = ac.createOscillator(), lg = ac.createGain(); f.type = 'bandpass'; f.frequency.value = P; f.Q.value = 4; lf.frequency.value = 5; lg.gain.value = P * .2; lf.connect(lg); lg.connect(f.frequency); n.connect(f); f.connect(g); env(g, t, .5, peak * 1.1, 1.4); n.start(t); lf.start(t); n.stop(t + 2); lf.stop(t + 2);
+  } else if (snd.voice === 'tick') {
+    for (let i = 0; i < 3; i++) { const tt = t + i * .5, o = ac.createOscillator(), cg = ac.createGain(); o.type = 'square'; o.frequency.value = P; o.connect(cg); cg.connect(p); env(cg, tt, .002, peak * .5, .05); o.start(tt); o.stop(tt + .1); }
+  } else if (snd.voice === 'whine') {
+    const o = ac.createOscillator(), lf = ac.createOscillator(), lg = ac.createGain(); o.type = 'sine'; o.frequency.value = P; lf.frequency.value = 3; lg.gain.value = P * .05; lf.connect(lg); lg.connect(o.frequency); o.connect(g); env(g, t, .4, peak * .6, 1.6); o.start(t); lf.start(t); o.stop(t + 2.2); lf.stop(t + 2.2);
   } else { // hiss
     const n = noise(), f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = P; n.connect(f); f.connect(g);
     env(g, t, .2, peak * .7, alert ? 1 : .7); n.start(t); n.stop(t + 1.4);

@@ -1,7 +1,57 @@
 [
-  { "level": 0, "text": "Day 3. The thing in the east tunnel stopped dead when my torch hit it. Don't look away." },
-  { "level": 1, "text": "Day 5. Something follows my footsteps but never my light. When I stood still it lost me." },
-  { "level": 1, "text": "Day 6. Stood still for a full minute. The dog-thing walked right past me." },
-  { "level": 2, "text": "Day 8. The pale moths love the torch. Turn it off when they are close, and let them drift." },
-  { "level": 2, "text": "Day 9. The dark one hates the light but the light is dying. Every battery counts." }
+ {
+  "level": 0,
+  "text": "Day 3. The thing in the east tunnel stopped dead when my torch hit it. Don't look away.",
+  "creature": "W"
+ },
+ {
+  "level": 1,
+  "text": "Day 5. Something follows my footsteps but never my light. When I stood still it lost me.",
+  "creature": "H"
+ },
+ {
+  "level": 1,
+  "text": "Day 6. Stood still for a full minute. The dog-thing walked right past me.",
+  "creature": "H"
+ },
+ {
+  "level": 2,
+  "text": "Day 8. The pale moths love the torch. Turn it off when they are close, and let them drift.",
+  "creature": "M"
+ },
+ {
+  "level": 2,
+  "text": "Day 9. The dark one hates the light but the light is dying. Every battery counts.",
+  "creature": "X"
+ },
+ {
+  "level": 3,
+  "creature": "U",
+  "text": "Day 12. The little lights drain my torch. Keep away or the dark wins."
+ },
+ {
+  "level": 3,
+  "creature": "C",
+  "text": "Day 13. The clicking never stops. It cannot see, but it hears everything."
+ },
+ {
+  "level": 3,
+  "creature": "Z",
+  "text": "Day 14. The long thing roams without purpose. Never touch it, never hug the wall."
+ },
+ {
+  "level": 3,
+  "creature": "G",
+  "text": "Day 15. My torch dims near the knot of shadow. Pull back, wait, go round."
+ },
+ {
+  "level": 3,
+  "creature": "F",
+  "text": "Day 16. The tall one found me the moment I panicked. Breathe. Stay calm."
+ },
+ {
+  "level": 3,
+  "creature": "T",
+  "text": "Day 17. I stayed too long. It arrives if you dawdle. Keep moving."
+ }
 ]

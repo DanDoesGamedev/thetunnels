@@ -24,6 +24,14 @@
     #settings[hidden] { display: none; }
     #settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }
     #settings input[type=range] { width: 160px; height: 32px; }
+    #library { display: flex; flex-direction: column; gap: 10px; width: min(420px, 94vw); }
+    #library[hidden] { display: none; }
+    .tabs { display: flex; gap: 8px; justify-content: center; } .tabs .on { background: #3a2f0a; }
+    #libList { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+    .lib { display: flex; gap: 12px; align-items: center; padding: 8px; border: 1px solid #f5c54255; border-radius: 8px; background: #0b0d14; }
+    .lib canvas { width: 64px; height: 64px; flex: none; background: #14161c; border-radius: 6px; }
+    .lib b { color: #f5c542; display: block; } .lib small { opacity: .8; display: block; line-height: 1.35; }
+    .lib.locked { opacity: .45; }
     #settings h2 { margin: 8px 0 0; font-size: 16px; color: #f5c542; text-align: left; }
     #keys { display: flex; flex-direction: column; gap: 8px; }
     #keys label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -49,7 +57,13 @@
     <h1 id="ovTitle">THE TUNNELS</h1>
     <p id="ovSub"></p>
     <button id="btnPlay">Play</button>
+    <button id="btnLibrary" class="sec">Library</button>
     <button id="btnSettings" class="sec">Settings</button>
+    <div id="library" hidden>
+      <div class="tabs"><button id="tabMon" class="sec on">Monsters</button><button id="tabEnv" class="sec">Environment</button></div>
+      <div id="libList"></div>
+      <button id="btnLibBack" class="sec">Back</button>
+    </div>
     <div id="settings" hidden>
       <label>Master <input type="range" min="0" max="1" step="0.05" data-k="master"></label>
       <label>Music <input type="range" min="0" max="1" step="0.05" data-k="music"></label>
