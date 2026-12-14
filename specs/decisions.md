@@ -16,3 +16,4 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-14 | Noise is a list of timed events (x, y, radius); hearsNoise creatures walk to the nearest audible event. Floors are rows in data/floors.json (noise, speed, snap). Monster alerts emit noise events too | One mechanism for steps, snaps, splashes and calls | |
 | 2026-12-14 | Fear rises with nearest-creature proximity; drives breathing and a `knowsWhenScared` trait (creature row comes in phase 5) | Fear meter + fear-only hunter | |
 | 2026-12-14 | Sprint = hold Shift (touch: Run button), x1.55 speed, drains stamina, locks until 30%; each step is 2.4x louder | Noise tradeoff for speed | |
+| 2026-12-14 | Remapping rebinds an action to a single key (conflicts steal the key), saved in localStorage `tunnels.keys`; touch controls fixed | Simplest model that avoids double-binding | |

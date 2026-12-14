@@ -20,6 +20,7 @@ addEventListener('resize', resize); resize();
 const keys = new Set();
 let torchPressed = false, mouse = null, mouseAt = -99, stick = null, state = 'title';
 addEventListener('keydown', e => {
+  if (capturing) { e.preventDefault(); rebind(e.code); return; }
   if (BIND.torch.includes(e.code)) { if (!e.repeat) torchPressed = true; e.preventDefault(); }
   if (BIND.pause.includes(e.code)) { if (state === 'play') setState('pause'); else if (state === 'pause') setState('play'); }
   keys.add(e.code);
@@ -44,7 +45,10 @@ $('btnTorch').addEventListener('pointerdown', e => { e.preventDefault(); torchPr
 
 // ---- bindings (remappable in #17) ----
 const BIND = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], torch: ['Space', 'KeyF'], sprint: ['ShiftLeft', 'ShiftRight'], pause: ['KeyP', 'Escape'] };
+const DEFAULT_BIND = JSON.parse(JSON.stringify(BIND));
+try { Object.assign(BIND, JSON.parse(localStorage.getItem('tunnels.keys') || '{}')); } catch {}
 const down = a => BIND[a].some(k => keys.has(k));
+let capturing = null; // action being rebound
 // ---- state ----
 const Q = new URLSearchParams(location.search); // dev flags: ?nofog ?level=N
 let stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathT = 0, voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
@@ -125,6 +129,29 @@ function setState(s) {
   }
 }
 let deathNote = '';
+const ACTIONS = [['up', 'Move up'], ['down', 'Move down'], ['left', 'Move left'], ['right', 'Move right'], ['torch', 'Torch'], ['sprint', 'Sprint'], ['pause', 'Pause']];
+const keyName = c => c.replace(/^Key/, '').replace(/^Arrow/, '').replace(/^Shift(Left|Right)$/, 'Shift') .replace(/^(Up|Down|Left|Right)$/, m => ({ Up: '↑', Down: '↓', Left: '←', Right: '→' })[m]);
+function renderKeys() {
+  const box = $('keys'); box.innerHTML = '';
+  for (const [a, label] of ACTIONS) {
+    const row = document.createElement('label'); row.textContent = label + ' ';
+    const b = document.createElement('button'); b.className = 'sec keybtn'; b.dataset.a = a;
+    b.textContent = capturing === a ? 'Press a key…' : [...new Set(BIND[a].map(keyName))].join(' / ');
+    b.addEventListener('click', () => { capturing = capturing === a ? null : a; renderKeys(); });
+    row.append(b); box.append(row);
+  }
+}
+function rebind(code) {
+  const a = capturing; capturing = null;
+  if (code !== 'Escape') {
+    for (const k of Object.keys(BIND)) if (k !== a) BIND[k] = BIND[k].filter(c => c !== code); // no double-binding
+    BIND[a] = [code];
+    localStorage.setItem('tunnels.keys', JSON.stringify(BIND));
+  }
+  renderKeys();
+}
+$('btnResetKeys').addEventListener('click', () => { for (const k in DEFAULT_BIND) BIND[k] = [...DEFAULT_BIND[k]]; localStorage.removeItem('tunnels.keys'); capturing = null; renderKeys(); });
+renderKeys();
 const panel = $('settings'), mainUI = ['ovSub', 'btnPlay', 'btnSettings', 'help'];
 function showSettings(on) { panel.hidden = !on; mainUI.forEach(id => { $(id).style.display = on ? 'none' : ''; }); if (on) A.init(); }
 panel.querySelectorAll('[data-k]').forEach(el => {
