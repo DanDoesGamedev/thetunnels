@@ -27,8 +27,9 @@
     #settings .chk { justify-content: flex-start; }
     #ovSub { max-width: 32em; opacity: .85; margin: 0; }
     #help { max-width: 32em; font-size: 14px; opacity: .7; line-height: 1.5; }
+    #btnSprint { position: fixed; right: 100px; bottom: 24px; width: 72px; height: 72px; padding: 0; border-radius: 50%; font-size: 14px; display: none; touch-action: none; user-select: none; }
     #btnTorch { position: fixed; right: 16px; bottom: 24px; width: 72px; height: 72px; padding: 0; border-radius: 50%; font-size: 14px; display: none; touch-action: none; }
-    @media (pointer: coarse) { #btnTorch { display: block; } }
+    @media (pointer: coarse) { #btnTorch, #btnSprint { display: block; } }
     .quit { position: fixed; top: 12px; left: 12px; padding: 6px 12px; border: 1px solid #22d3ee;
             color: #22d3ee; text-decoration: none; border-radius: 6px; background: #070b18cc; }
   </style>
@@ -38,6 +39,7 @@
   <a class="quit" href="/">Quit</a>
   <canvas id="game"></canvas>
   <button id="btnTorch" aria-label="Toggle torch">Torch</button>
+  <button id="btnSprint" aria-label="Sprint (hold)">Run</button>
   <div id="overlay">
     <h1 id="ovTitle">THE TUNNELS</h1>
     <p id="ovSub"></p>
@@ -51,7 +53,7 @@
       <label class="chk"><input type="checkbox" data-k="mute"> Mute all</label>
       <button id="btnBack" class="sec">Back</button>
     </div>
-    <p id="help">Move: WASD / arrows, or drag on touch. Aim: mouse (or move direction). Torch: Space / F, or the Torch button. Pause: P. Find diary pages to learn what hunts you.</p>
+    <p id="help">Move: WASD / arrows, or drag on touch. Aim: mouse (or move direction). Sprint: hold Shift (or Run). Torch: Space / F, or the Torch button. Pause: P. Find diary pages to learn what hunts you.</p>
   </div>
   <script type="module" src="game.js"></script>
   <script src="/ddgd-version.js" defer></script>
