@@ -37,7 +37,7 @@
  {
   "id": "M",
   "name": "Moth",
-  "speed": 2.6,
+  "speed": 2.9,
   "traits": [
    "drawnToLight"
   ],
@@ -93,7 +93,7 @@
  {
   "id": "C",
   "name": "Clicker",
-  "speed": 2.7,
+  "speed": 3.6,
   "traits": [
    "hearsNoise"
   ],
@@ -148,7 +148,7 @@
  {
   "id": "F",
   "name": "Dread",
-  "speed": 2.7,
+  "speed": 3.5,
   "traits": [
    "knowsWhenScared"
   ],
@@ -183,7 +183,7 @@
  {
   "id": "L",
   "name": "Bloodgill",
-  "speed": 2.4,
+  "speed": 2.2,
   "traits": [
    "smellsBlood",
    "amphibious",
