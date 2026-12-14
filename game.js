@@ -3,8 +3,8 @@ import * as A from './audio.js';
 const $ = id => document.getElementById(id);
 const canvas = $('game'); let ctx = canvas.getContext('2d'); const mainCtx = ctx;
 const fog = document.createElement('canvas'), fctx = fog.getContext('2d');
-const [T, levels, creatureDefs, diary, floors, hazards] = await Promise.all(
-  ['tunables', 'levels', 'creatures', 'diary', 'floors', 'hazards'].map(n => fetch(`data/${n}.json`).then(r => r.json())));
+const [T, levels, creatureDefs, diary, floors, hazards, props] = await Promise.all(
+  ['tunables', 'levels', 'creatures', 'diary', 'floors', 'hazards', 'props'].map(n => fetch(`data/${n}.json`).then(r => r.json())));
 const defById = Object.fromEntries(creatureDefs.map(d => [d.id, d]));
 
 let W = 0, H = 0, scale = 1;
@@ -236,7 +236,7 @@ function renderLibrary(tab) {
         full ? `${def.rule} ${def.lore}` : seen ? 'You have seen it. Find the diary page that explains it.' : 'Not yet encountered.', !seen);
     }
   } else {
-    const entries = [...Object.entries(floors), ...Object.entries(hazards)];
+    const entries = [...Object.entries(floors), ...Object.entries(hazards), ...Object.entries(props)];
     for (const [ch, e] of entries) {
       const got = lib.env[ch];
       row(c2 => { c2.fillStyle = got ? e.color : '#2a2d36'; c2.fillRect(0, 0, 128, 128); if (got && e.kind) { c2.fillStyle = '#c9c9d2'; for (let i = 0; i < 4; i++) { c2.beginPath(); c2.moveTo(16 + i * 28, 100); c2.lineTo(30 + i * 28, 30); c2.lineTo(44 + i * 28, 100); c2.fill(); } } },
@@ -257,6 +257,24 @@ $('btnPlay').addEventListener('click', () => {
 });
 
 // ---- simulation ----
+const blockedAt = (x, y, r) => solid(x - r, y - r) || solid(x + r, y - r) || solid(x - r, y + r) || solid(x + r, y + r);
+function flit(c, dt, beam, d) { // Mothrit: never stops, bounces off walls, flits and circles whatever it likes (torch first, then wall fires)
+  const D = c.def; c.cool = Math.max(0, (c.cool || 0) - dt); if (c.hd === undefined) c.hd = Math.random() * 6.28; c.ph = (c.ph || 0) + dt;
+  let tgt = null;
+  if (beam && d < T.creatureSense * 1.4) tgt = [p.x, p.y];
+  else if (layer === 'surf') { let bd = D.lightRange; for (const L of levels[level].lights || []) { const ld = Math.hypot(L.x - c.x, L.y - c.y); if (ld < bd) { bd = ld; tgt = [L.x, L.y]; } } }
+  let want = c.hd, steer = 0;
+  if (tgt && c.cool <= 0) {
+    const ta = Math.atan2(tgt[1] - c.y, tgt[0] - c.x), td = Math.hypot(tgt[0] - c.x, tgt[1] - c.y); c.side = c.side || (Math.random() < .5 ? 1 : -1);
+    want = td < D.orbit ? ta + c.side * Math.PI / 2 * (td < D.orbit * .5 ? 1.7 : 1) : ta; steer = 3.5; // circles when near: flirty, not ramming
+  }
+  const da = Math.atan2(Math.sin(want - c.hd), Math.cos(want - c.hd));
+  c.hd += da * Math.min(1, dt * steer) + (Math.random() - .5) * T.mothritFlit * dt * 14 + Math.sin(c.ph * 7) * dt * 2.2;
+  const sp = D.speed * (1 + Math.sin(c.ph * 5.3) * T.mothritSpeedVar), nx = c.x + Math.cos(c.hd) * sp * dt, ny = c.y + Math.sin(c.hd) * sp * dt, r = .26;
+  const bx = blockedAt(nx, c.y, r), by = blockedAt(c.x, ny, r);
+  if (bx) c.hd = Math.PI - c.hd + (Math.random() - .5) * .6; if (by) c.hd = -c.hd + (Math.random() - .5) * .6;
+  if (!bx) c.x = nx; if (!by) c.y = ny; c.ang = c.hd;
+}
 function move(e, dx, dy, r) {
   const nx = e.x + dx, ny = e.y + dy;
   if (!solid(nx - r, e.y - r) && !solid(nx + r, e.y - r) && !solid(nx - r, e.y + r) && !solid(nx + r, e.y + r)) e.x = nx;
@@ -376,6 +394,7 @@ function update(dt) {
     if (tr.includes('relentless')) go = true;
     if (tr.includes('bloodOnly') && hp >= T.healthMax) go = false;
     if (tr.includes('drainsTorch') && d < c.def.range && torchOn && battery > 0) { battery = Math.max(0, battery - c.def.drain * dt); }
+    if (tr.includes('bounces')) { flit(c, dt, beam, d); go = false; }
     if (tr.includes('roamsRandomly')) { // aimless: random-walk heading, ignores the player
       c.ang += (Math.random() - .5) * dt * 4; const nx = c.x + Math.cos(c.ang) * c.def.speed * dt, ny = c.y + Math.sin(c.ang) * c.def.speed * dt;
       if (solid(nx, ny) || solid(nx + Math.cos(c.ang) * .4, ny + Math.sin(c.ang) * .4)) c.ang += 1.6 + Math.random() * 1.5; else { c.x = nx; c.y = ny; }
@@ -398,7 +417,7 @@ function update(dt) {
     vt.near = near; voiceT.set(c, vt);
     let hitD = d; if (c.segs) for (const sg of c.segs) hitD = Math.min(hitD, Math.hypot(sg.x - p.x, sg.y - p.y));
     if (hitD < T.creatureKillRadius) {
-      if (c.def.touch === 'drain') { battery = Math.max(0, battery - 40); c.x = c.home[0]; c.y = c.home[1]; say('The moth drained your battery!', 2); }
+      if (c.def.touch === 'drain') { if (!(c.cool > 0)) { battery = Math.max(0, battery - 40); c.cool = T.mothritCooldown; c.hd = Math.atan2(c.y - p.y, c.x - p.x); say(`The ${c.def.name} drained your battery!`, 2); } }
       else if (graceT <= 0 && !remains.length && hurt('creature', c)) return;
       else if (graceT <= 0 && remains.length === 0) {} // wounded once: remains now dropped, creatures go feed
     }
@@ -406,6 +425,7 @@ function update(dt) {
   let libDirty = false;
   for (const c of creatures) if (!lib.seen[c.def.id] && (c.lit || Math.hypot(c.x - p.x, c.y - p.y) < T.eyeRange)) { lib.seen[c.def.id] = 1; libDirty = true; if (now - lastSight > 4) { chatSay(lib.read[c.def.id] ? `A ${c.def.name}!` : "Something's there..."); lastSight = now; } }
   for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const ch = map[Math.floor(p.y) + oy]?.[Math.floor(p.x) + ox]; if ((floors[ch] || hazards[ch]) && !lib.env[ch]) { lib.env[ch] = 1; libDirty = true; } }
+  for (const L of levels[level].lights || []) if (!lib.env.torch && layer === 'surf' && Math.hypot(L.x - p.x, L.y - p.y) < 4) { lib.env.torch = 1; libDirty = true; }
   if (libDirty) saveLib();
   for (const q of remains) { if (q.eaters > 0) q.left -= dt; q.eaters = 0; }
   remains = remains.filter(q => q.left > 0);
@@ -503,6 +523,11 @@ function render() {
     const r = s * .18; ctx.fillRect(sx(it.x) - r, sy(it.y) - r, r * 2, r * 2);
   }
   ctx.fillStyle = '#7a0d12'; for (const b of blood) { ctx.beginPath(); ctx.arc(sx(b.x), sy(b.y), b.r * s, 0, 7); ctx.fill(); }
+  if (layer === 'surf') for (const L of levels[level].lights || []) { // wall torches
+    let ox = 0, oy = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (map[Math.floor(L.y) + dy]?.[Math.floor(L.x) + dx] === '#') { ox = dx * .42; oy = dy * .42; }
+    const fx = sx(L.x + ox), fy = sy(L.y + oy), fl = 1 + Math.sin(now * 13 + L.x) * .15;
+    ctx.fillStyle = '#4a3320'; ctx.fillRect(fx - s * .05, fy - s * .02, s * .1, s * .14); ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.ellipse(fx, fy - s * .08, s * .07 * fl, s * .12 * fl, 0, 0, 7); ctx.fill();
+  }
   for (const q of remains) { ctx.save(); ctx.translate(sx(q.x), sy(q.y)); const k = Math.max(.25, q.left / T.devourSecs); ctx.scale(k, k);
     ctx.fillStyle = '#8a1018'; ctx.beginPath(); ctx.ellipse(0, 0, s * .26, s * .18, .4, 0, 7); ctx.fill();
     ctx.fillStyle = '#d8c3a0'; if (q.kind === 'arm') ctx.fillRect(-s * .18, -s * .04, s * .36, s * .08); else if (q.kind === 'leg') ctx.fillRect(-s * .04, -s * .2, s * .08, s * .4); else ctx.fillRect(-s * .08, -s * .08, s * .16, s * .16);
@@ -518,6 +543,12 @@ function render() {
   let g = fctx.createRadialGradient(cx, cy, 0, cx, cy, T.ambientRadius * (1 - torchDim * .5) * s);
   g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   fctx.fillStyle = g; fctx.beginPath(); fctx.arc(cx, cy, T.ambientRadius * s, 0, 7); fctx.fill();
+  if (layer === 'surf') for (const L of levels[level].lights || []) { // dim ambient glow, player's torch still dominates
+    const fl = 1 + Math.sin(now * 9 + L.x * 3) * .08, lx = sx(L.x), ly = sy(L.y), lr = L.r * s * fl;
+    if (lx < -lr || lx > W + lr || ly < -lr || ly > H + lr) continue;
+    const lg = fctx.createRadialGradient(lx, ly, 0, lx, ly, lr); lg.addColorStop(0, `rgba(0,0,0,${T.lightGlow})`); lg.addColorStop(1, 'rgba(0,0,0,0)');
+    fctx.fillStyle = lg; fctx.beginPath(); fctx.arc(lx, ly, lr, 0, 7); fctx.fill();
+  }
   if (torchOn && battery > 0) {
     const flicker = battery < 20 ? .5 + .5 * Math.sin(now * 40) * Math.random() : 1;
     const reach = T.coneRange * (1 - torchDim) * (.55 + .45 * Math.min(1, battery / 30));

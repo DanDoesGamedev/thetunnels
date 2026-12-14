@@ -79,5 +79,9 @@
   "damageBorderBase": 0.22,
   "damageBorderPulse": 0.5,
   "damageFlashAlpha": 0.5,
-  "damageFlashSecs": 0.9
+  "damageFlashSecs": 0.9,
+  "lightGlow": 0.5,
+  "mothritSpeedVar": 0.45,
+  "mothritFlit": 0.9,
+  "mothritCooldown": 1.4
 }
