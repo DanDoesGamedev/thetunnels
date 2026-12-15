@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>The Tunnels</title>
   <!-- Open Graph: replace thetunnels with this repo's name; add a 1200x630 og.jpg -->
   <meta property="og:type" content="website">
@@ -13,7 +13,7 @@
   <meta property="og:image" content="https://dandoesgamedev.github.io/thetunnels/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <style>
-    html, body { margin: 0; height: 100%; background: #070b18; color: #e6ecff; font-family: system-ui, sans-serif; }
+    html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; background: #070b18; color: #e6ecff; font-family: system-ui, sans-serif; }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #05070cf0; text-align: center; padding: 16px; }
     #overlay[hidden] { display: none; }
@@ -40,10 +40,14 @@
     #settings .chk { justify-content: flex-start; }
     #ovSub { max-width: 32em; opacity: .85; margin: 0; }
     #help { max-width: 32em; font-size: 14px; opacity: .7; line-height: 1.5; }
-    #btnSprint { position: fixed; right: 100px; bottom: 24px; width: 72px; height: 72px; padding: 0; border-radius: 50%; font-size: 14px; display: none; touch-action: none; user-select: none; }
-    #btnTorch { position: fixed; right: 16px; bottom: 24px; width: 72px; height: 72px; padding: 0; border-radius: 50%; font-size: 14px; display: none; touch-action: none; }
-    @media (pointer: coarse) { #btnTorch, #btnSprint { display: block; } }
-    .quit { position: fixed; top: 12px; left: 12px; padding: 6px 12px; border: 1px solid #22d3ee;
+    #btnSprint { position: fixed; right: calc(100px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 72px; height: 72px; padding: 0; border-radius: 50%; font-size: 14px; display: none; touch-action: none; user-select: none; }
+    #btnTorch { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 72px; height: 72px; padding: 0; border-radius: 50%; font-size: 14px; display: none; touch-action: none; }
+    #btnPause { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: calc(84px + env(safe-area-inset-left)); display: none; min-height: 0; font-size: 16px; padding: 6px 12px; border: 1px solid #f5c542; border-radius: 6px; background: #070b18cc; }
+    body.playing #btnTorch, body.playing #btnSprint, body.playing #btnPause { display: none; }
+    @media (pointer: coarse) { body.playing #btnTorch, body.playing #btnSprint, body.playing #btnPause { display: block; } }
+    @media (pointer: coarse) and (max-height: 500px) { #btnTorch, #btnSprint { width: 64px; height: 64px; } #btnSprint { right: calc(88px + env(safe-area-inset-right)); } #btnTorch, #btnSprint { bottom: calc(12px + env(safe-area-inset-bottom)); } }
+    @media (max-height: 500px) { #overlay { gap: 8px; padding: 8px; } h1 { font-size: 28px; } button { padding: 8px 24px; min-height: 40px; font-size: 18px; } #help { font-size: 12px; } }
+    .quit { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); padding: 6px 12px; border: 1px solid #22d3ee;
             color: #22d3ee; text-decoration: none; border-radius: 6px; background: #070b18cc; }
   </style>
 </head>
@@ -53,6 +57,7 @@
   <canvas id="game"></canvas>
   <button id="btnTorch" aria-label="Toggle torch">Torch</button>
   <button id="btnSprint" aria-label="Sprint (hold)">Run</button>
+  <button id="btnPause" aria-label="Pause">Pause</button>
   <div id="overlay">
     <h1 id="ovTitle">THE TUNNELS</h1>
     <p id="ovSub"></p>

@@ -3,7 +3,7 @@
   "tag": "Horror puzzle \u00b7 browser",
   "detail": "Dying torch, noise, fear and blood. Learn each monster's rule from the diary, dive under rock, and slip past.",
   "status": "live",
-  "version": "1.1",
+  "version": "1.2",
   "order": 100,
   "shots": {
     "steps": [
