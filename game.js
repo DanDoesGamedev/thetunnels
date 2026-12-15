@@ -53,7 +53,7 @@ const lib = Object.assign({ seen: {}, read: {}, env: {} }, JSON.parse(localStora
 const saveLib = () => localStorage.setItem('tunnels.library', JSON.stringify(lib));
 // ---- state ----
 const Q = new URLSearchParams(location.search); // dev flags: ?nofog ?level=N
-let beatPulse = 0, hitFlash = 0, layer = 'surf', layers = {}, o2 = 100, switchCd = 0, fade = 0, lastSight = -99, startPos = [1.5, 1.5], levelTime = 0, torchDim = 0, hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathPhase = 0, breathPeriod = 4, panic = 0, breathAmp = .02,  voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt;
+let beatPulse = 0, hitFlash = 0, layer = 'surf', layers = {}, o2 = 100, switchCd = 0, fade = 0, lastSight = -99, startPos = [1.5, 1.5], levelTime = 0, torchDim = 0, hp = 2, graceT = 0, slowT = 0, kb = null, lost = null, remains = [], blood = [], bloodT = 0, chat = [], ecg = [], ecgT = 0, beatT = 0, stamina = 100, tired = false, sprintHeld = false, events = [], noiseLevel = 0, fear = 0, stepAcc = 0, breathPhase = 0, breathPeriod = 4, panic = 0, breathAmp = .02,  voiceT = new WeakMap(), now = 0, level = 0, map, p, creatures, items, torchOn, battery, banner = '', bannerT = 0, noise = 0, face = 0, found = 0, lastNoiseAt, startBattery = 100;
 const solid = (x, y) => { const c = map[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#' || hazards[c]?.kind === 'wall'; };
 
 function mkCreature(def, x, y) {
@@ -61,7 +61,7 @@ function mkCreature(def, x, y) {
   if (def.segments) c.segs = Array.from({ length: def.segments }, () => ({ x, y }));
   return c;
 }
-function load(n) {
+function load(n, retry = false) {
   levelTime = 0; torchDim = 0; for (const tm of levels[n].timed || []) tm.done = false;
   level = n;
   const rows = levels[n].map;
@@ -78,6 +78,7 @@ function load(n) {
     if (!'#.E'.includes(c) && !floors[c] && !hazards[c]) map[y][x] = '.';
   }));
   events = []; remains = []; blood = []; hp = T.healthMax; graceT = 0; slowT = 0; kb = null; lost = null; if (n > 0) chatSay('You patch yourself up.'); stamina = T.staminaMax; tired = false; fear = 0; noiseLevel = 0; torchOn = true; if (n === 0) { battery = T.batteryMax; found = 0; }
+  if (retry) battery = startBattery; else startBattery = battery; // retry a level with the torch charge you started it with
   layer = 'surf'; layers = { surf: null, under: null }; o2 = T.o2Max; switchCd = 0; fade = 0;
   if (levels[n].under) {
     const um = levels[n].under.map(r => [...r]), uc = [];
@@ -252,7 +253,7 @@ $('btnBack').addEventListener('click', () => { showSettings(false); A.ui(); });
 $('btnPlay').addEventListener('click', () => {
   A.init(); A.ui();
   if (state === 'pause') return setState('play');
-  if (state === 'dead') { load(level); return setState('play'); } // retry the current corridor
+  if (state === 'dead') { load(level, true); return setState('play'); } // retry the current corridor
   load(+Q.get('level') || 0); setState('play');
 });
 
@@ -518,15 +519,22 @@ function render() {
   const s = scale, ox = W / 2 - p.x * s, oy = H / 2 - p.y * s;
   const sx = x => x * s + ox, sy = y => y * s + oy;
   ctx.drawImage(tex, sx(0), sy(0), map[0].length * s, map.length * s);
+  const tag = (x, y, text) => { // small label so pickups and props explain themselves when you get close
+    if (Math.hypot(x - p.x, y - p.y) > 3) return;
+    ctx.font = `${11 * devicePixelRatio}px system-ui`; ctx.textAlign = 'center'; ctx.fillStyle = '#f5e9c0'; ctx.fillText(text, sx(x), sy(y) - s * .3);
+  };
   for (const it of items) {
-    ctx.fillStyle = it.kind === 'battery' ? '#5be37a' : '#e8d9a8';
-    const r = s * .18; ctx.fillRect(sx(it.x) - r, sy(it.y) - r, r * 2, r * 2);
+    const r = s * .18, X = sx(it.x), Y = sy(it.y);
+    if (it.kind === 'battery') { ctx.fillStyle = '#5be37a'; ctx.fillRect(X - r * .7, Y - r, r * 1.4, r * 2); ctx.fillRect(X - r * .3, Y - r * 1.3, r * .6, r * .3); }
+    else { ctx.fillStyle = '#e8d9a8'; ctx.fillRect(X - r, Y - r, r * 2, r * 2); ctx.fillStyle = '#8a7a55'; for (let i = 0; i < 3; i++) ctx.fillRect(X - r * .7, Y - r * .6 + i * r * .6, r * 1.4, r * .15); }
+    tag(it.x, it.y, it.kind === 'battery' ? 'Battery (walk over it)' : 'Diary page (walk over it)');
   }
   ctx.fillStyle = '#7a0d12'; for (const b of blood) { ctx.beginPath(); ctx.arc(sx(b.x), sy(b.y), b.r * s, 0, 7); ctx.fill(); }
   if (layer === 'surf') for (const L of levels[level].lights || []) { // wall torches
     let ox = 0, oy = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (map[Math.floor(L.y) + dy]?.[Math.floor(L.x) + dx] === '#') { ox = dx * .42; oy = dy * .42; }
     const fx = sx(L.x + ox), fy = sy(L.y + oy), fl = 1 + Math.sin(now * 13 + L.x) * .15;
     ctx.fillStyle = '#4a3320'; ctx.fillRect(fx - s * .05, fy - s * .02, s * .1, s * .14); ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.ellipse(fx, fy - s * .08, s * .07 * fl, s * .12 * fl, 0, 0, 7); ctx.fill();
+    tag(L.x, L.y, props.torch.name + ' (not for taking)');
   }
   for (const q of remains) { ctx.save(); ctx.translate(sx(q.x), sy(q.y)); const k = Math.max(.25, q.left / T.devourSecs); ctx.scale(k, k);
     ctx.fillStyle = '#8a1018'; ctx.beginPath(); ctx.ellipse(0, 0, s * .26, s * .18, .4, 0, 7); ctx.fill();
@@ -623,4 +631,4 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 setState('title'); load(0); requestAnimationFrame(frame);
-window.__tunnels = { get panic() { return panic; }, get breathPeriod() { return breathPeriod; }, get breathPhase() { return breathPhase; }, get layer() { return layer; }, get o2() { return o2; }, get hp() { return hp; }, get remains() { return remains; }, get chat() { return chat; }, get p() { return p; }, get creatures() { return creatures; }, get state() { return state; }, get level() { return level; } };
+window.__tunnels = { get battery() { return battery; }, get panic() { return panic; }, get breathPeriod() { return breathPeriod; }, get breathPhase() { return breathPhase; }, get layer() { return layer; }, get o2() { return o2; }, get hp() { return hp; }, get remains() { return remains; }, get chat() { return chat; }, get p() { return p; }, get creatures() { return creatures; }, get state() { return state; }, get level() { return level; } };
