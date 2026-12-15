@@ -32,3 +32,4 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-14 | Touch: Pause button (top, beside Quit), visible stick ring+knob, one finger steers (extra touches ignored), auto-pause when tab hidden, controls only shown while playing; landscape gets smaller buttons and a compact menu; safe-area insets on DOM buttons | Touch had no way to pause and the stick was invisible; 2nd finger hijacked it | |
 - Touch/landscape: checked 390x844 and 844x390. Canvas HUD (meters) ignores safe-area insets, so a notch could clip it in landscape; touch aim is still move direction only.
 
+| 2026-12-15 | Retrying a level restores the battery you entered it with; pickups/diary pages/wall torches get an icon and a close-range label. Checked 390x844 touch, no sideways scroll | Dan: torch should refresh on restart; unlabelled wall torch confused him | |
